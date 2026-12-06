@@ -1,14 +1,13 @@
-/** @file
-  Copyright (c) 2020 zxystd. All rights reserved.
-  SPDX-License-Identifier: GPL-3.0-only
-**/
-
 //
 //  Log.h
-//  IntelBluetoothFirmware
+//  RealtekBluetoothFirmware
 //
-//  Created by zxystd on 2019/12/3.
-//  Copyright © 2019 zxystd. All rights reserved.
+//  Created by Nguyen12345tt on 2026/12/06.
+//  Copyright © 2026 Nguyen12345tt. All rights reserved.
+//
+//  Based on the IntelBluetoothFirmware skeleton
+//  originally created by zxystd <zxystd@foxmail.com> and maintained by lshbluesky.
+//  SPDX-License-Identifier: GPL-3.0-only
 //
 
 #ifndef Log_h
@@ -16,10 +15,9 @@
 
 #include <IOKit/IOLib.h>
 
-#define XYLog(fmt, x...)\
-do\
-{\
-IOLog("%s: " fmt, "RtlFirmware", ##x);\
-}while(0)
+#define RTLog(fmt, x...) \
+    do { \
+        IOLog("RealtekBluetoothFirmware: " fmt, ##x); \
+    } while (0)
 
 #endif /* Log_h */

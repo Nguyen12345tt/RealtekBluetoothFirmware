@@ -1,50 +1,128 @@
 # RealtekBluetoothFirmware
-A macOS Bluetooth firmware loader for Realtek USB controllers.
 
-## Goal
-- Detect supported Realtek USB Bluetooth adapters (VID/PID).
-- Read chip information (LMP subversion + ROM version).
-- Select the correct embedded `rtl_bt/*.bin` firmware.
-- Parse Realtek epatch firmware (v1 and v2) and download it over HCI.
+![Build](https://github.com/Nguyen12345tt/RealtekBluetoothFirmware/actions/workflows/main.yml/badge.svg)
 
-## Firmware source
-You already downloaded firmware `.bin` files from:
-- https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git/plain/rtl_bt
+**RealtekBluetoothFirmware** is an open-source macOS Kernel Extension (`kext`) suite created by **Nguyen12345tt** that uploads Realtek Bluetooth USB firmware at boot to enable native Bluetooth in macOS (OpenCore / Hackintosh).
 
-Put the required files in:
-- `./RealtekBluetoothFirmware/fw`
+It is built upon the USB/HCI kext skeleton of [IntelBluetoothFirmware](https://github.com/lshbluesky/IntelBluetoothFirmware) (`zxystd`, `lshbluesky`) and implements the Realtek firmware parsing and download protocol from Linux's `drivers/bluetooth/btrtl.c` (`EPatch v1`, `EPatch v2`, and raw firmware + config blobs from `linux-firmware`).
 
-No runtime download is needed; firmware is embedded into the kext source.
+---
 
-## Generate embedded firmware table
-From repo root:
+## Supported Hardware
+
+Supports internal M.2/PCIe combo card USB Bluetooth controllers as well as external USB Bluetooth adapters across **115+ OEM `VID:PID` pairs** (Realtek `0x0BDA`, ASUS, AzureWave, Foxconn, Lite-On, Toshiba, TP-Link, Edimax, D-Link, Mercusys, etc.):
+
+- **Bluetooth 4.0 / 4.1 / 4.2:** `RTL8723A`, `RTL8723B`, `RTL8723D`, `RTL8761A`, `RTL8821A`, `RTL8821C` / `RTL8821CE`, `RTL8822B`
+- **Bluetooth 5.0 / 5.1 / 5.2 / 5.3 / 5.4:** `RTL8761BU`, `RTL8761CU`, `RTL8822CU` / `RTL8822CE`, `RTL8851BU`, `RTL8852AU`, `RTL8852BU` / `RTL8852BE`, `RTL8852BTU` / `RTL8852BE-VT`, `RTL8852CU` / `RTL8852CE`, `RTL8922AU`
+
+Key features:
+- Automatic warm-reboot recovery from Windows/Linux (`0xFC66` vendor firmware drop when stale RAM patch is detected).
+- Full support for **EPatch v1 (`Realtech`)**, **EPatch v2 (`RTBTCore`)** prioritized subsection parsing, security key ID matching (`0xFC61`), and optional/mandatory `rtl*_config.bin` payloads.
+- USB interface validation (`0xE0/0x01/0x01` + Interrupt IN endpoint check) to avoid false matches on composite non-Bluetooth Realtek USB devices.
+
+---
+
+## Kext Components
+
+1. **`RealtekBluetoothFirmware.kext`** *(Required on all macOS versions)*
+   - Matches Realtek Bluetooth USB controllers, uploads the matching firmware and config payload over HCI (`0xFC20`), and hands the initialized device off to the macOS Bluetooth stack.
+
+2. **`RealtekBTPatcher.kext`** *(Recommended — requires `Lilu.kext`)*
+   - Enables USB idle suspend (`rtbtidle=2000` ms by default) on the Bluetooth USB interface and IN pipes so laptop CPUs can enter deep package C-states when Bluetooth is idle.
+   - Injects `HCI_LE_Set_Random_Address` (`0x2005`) prior to `HCI_LE_Set_Scan_Parameters` (`0x200B`) on macOS 12+ when `Own_Address_Type` is random, with optional extended BLE event workarounds via `-rtbtlefix`.
+
+3. **`RealtekBluetoothInjector.kext`** *(macOS 11 Big Sur and earlier ONLY)*
+   - Codeless personality injector for `BroadcomBluetoothHostControllerUSBTransport` on macOS 11 and older.
+   - **Do NOT enable on macOS 12 Monterey or newer.** On macOS 12+, use **`BlueToolFixup.kext`** from [BrcmPatchRAM](https://github.com/acidanthera/BrcmPatchRAM) instead.
+
+---
+
+## Installation (OpenCore)
+
+### macOS 12 Monterey – macOS 26 Tahoe
+
+1. **Kext Load Order** (`config.plist -> Kernel -> Add`):
+   1. `Lilu.kext`
+   2. `RealtekBluetoothFirmware.kext`
+   3. `BlueToolFixup.kext` *(from [acidanthera/BrcmPatchRAM](https://github.com/acidanthera/BrcmPatchRAM))*
+   4. `RealtekBTPatcher.kext` *(recommended)*
+
+   > [!WARNING]
+   > Do **NOT** enable `RealtekBluetoothInjector.kext` on macOS 12 Monterey or newer.
+
+2. **Required NVRAM Variables** (`config.plist -> NVRAM -> Add -> 7C436110-AB2A-4BBB-A880-FE41995C9F82`, and also list both keys under `NVRAM -> Delete` if needed):
+   - `bluetoothExternalDongleFailed` (`Data`): `00`
+   - `bluetoothInternalControllerInfo` (`Data`): `0000000000000000000000000000`
+
+3. **USB Port Mapping & ACPI Notes:**
+   - Map your USB ports properly so total active ports per controller do not exceed macOS's 15-port limit, and set the internal Bluetooth port (e.g. `HS10`) connector type to **`Internal` (`255`)**.
+   - On some OEM laptops (such as HP/Lenovo) that power down the internal M.2 Bluetooth USB line unless Windows `_OSI` is reported, include `SSDT-XOSI` + `_OSI` to `XOSI` rename in OpenCore, and disable **Fast Startup** in Windows when dual-booting.
+
+### macOS 11 Big Sur and Earlier
+
+1. `Lilu.kext` *(required if using `RealtekBTPatcher.kext`)*
+2. `RealtekBluetoothFirmware.kext`
+3. `RealtekBluetoothInjector.kext`
+4. `RealtekBTPatcher.kext` *(optional)*
+
+---
+
+## Boot Arguments
+
+| Boot Argument | Description |
+|---|---|
+| `-rtbtfwoff` | Disable `RealtekBluetoothFirmware.kext` |
+| `-rtbtcompatoff` | Disable `RealtekBTPatcher.kext` |
+| `-rtbtcompatdbg` | Enable debug logging in `RealtekBTPatcher.kext` |
+| `-rtbtcompatbeta` | Enable `RealtekBTPatcher.kext` on unsupported/beta macOS versions |
+| `rtbtidle=<ms>` | Set USB idle suspend timeout in milliseconds (default: `2000`, `0` to disable) |
+| `-rtbtlefix` | Enable additional LE PHY / Data Length event workarounds for BLE HID devices on newer macOS versions |
+
+---
+
+## Troubleshooting & Logs
+
+Check firmware upload logs from the most recent boot:
 
 ```bash
-cd scripts
-python3 generate_fw_data.py
+log show --last boot --predicate 'eventMessage CONTAINS "RealtekBluetoothFirmware"'
 ```
 
-This regenerates:
-- `./RealtekBluetoothFirmware/FwRtl.cpp`
+Verify that the USB controller has `RealtekFirmwareLoaded = Yes` in IORegistry:
 
-## Notes
-- The script only includes known Realtek Bluetooth `rtl*_fw.bin` / config files.
-- If firmware is missing in `FwRtl.cpp`, setup will log:
-  - `Firmware '<name>' not embedded. Run scripts/generate_fw_data.py first.`
+```bash
+ioreg -r -c IOUSBHostDevice -l | grep -E "RealtekFirmwareLoaded|fw_name|hw_info"
+```
 
-## Build and test on macOS
-- This repository currently does not include an `.xcodeproj` / `.xcworkspace`.
-- It contains kext source code, so it is not directly runnable from Xcode like a normal app project.
+---
 
-Recommended workflow:
-1. Prepare firmware data (required before build):
+## Building from Source
+
+1. Clone the repository and fetch [MacKernelSDK](https://github.com/acidanthera/MacKernelSDK):
    ```bash
-   cd scripts
-   python3 generate_fw_data.py
+   git clone https://github.com/Nguyen12345tt/RealtekBluetoothFirmware.git
+   cd RealtekBluetoothFirmware
+   git clone --depth=1 https://github.com/acidanthera/MacKernelSDK.git
    ```
-2. Use a compatible kext Xcode project (from an upstream source) or create your own kext target in Xcode.
-3. Add this source tree to the kext target and configure:
-   - bundle metadata in `RealtekBluetoothFirmware/Info.plist`
-   - required dependencies/frameworks for your kext environment
-4. Build the target to produce a `.kext` bundle.
-5. Load and test via your OpenCore setup (not by pressing Run as a macOS app).
+2. Place a debug build of `Lilu.kext` (containing `Contents/Resources/Headers` and `Library/plugin_start.cpp`) in the project root directory to build `RealtekBTPatcher`.
+3. Build with Xcode:
+   ```bash
+   chmod +x scripts/fw_gen.sh
+   xcodebuild -project RealtekBluetoothFirmware.xcodeproj -alltargets -configuration Release
+   ```
+
+---
+
+## Credits
+
+- **Nguyen12345tt** — Author and maintainer of `RealtekBluetoothFirmware`.
+- **[OpenIntelWireless / IntelBluetoothFirmware](https://github.com/OpenIntelWireless/IntelBluetoothFirmware)** (`zxystd`, `qcwap`) & **[lshbluesky/IntelBluetoothFirmware](https://github.com/lshbluesky/IntelBluetoothFirmware)** (`lshbluesky`) — Original macOS USB/HCI firmware loader & patcher kext architecture on which this project is modeled.
+- **[Linux Kernel](https://github.com/torvalds/linux)** (`drivers/bluetooth/btrtl.c`, `btusb.c`) & **`linux-firmware`** — Realtek Bluetooth protocol implementation and official `rtl_bt` firmware binaries.
+- **[Acidanthera](https://github.com/acidanthera)** — `Lilu`, `BrcmPatchRAM` (`BlueToolFixup`), and `MacKernelSDK`.
+
+---
+
+## License
+
+- Kext source code: **[GPL-3.0-only](LICENSE)**
+- Embedded Realtek firmware binaries (`RealtekBluetoothFirmware/fw/`): distributed under the terms of **[LICENCE.rtlwifi_firmware.txt](LICENCE.rtlwifi_firmware.txt)** from `linux-firmware`.

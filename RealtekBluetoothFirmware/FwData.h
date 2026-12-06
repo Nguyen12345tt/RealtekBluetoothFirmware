@@ -1,92 +1,63 @@
-/** @file
-  Copyright (c) 2020 zxystd. All rights reserved.
-  SPDX-License-Identifier: GPL-3.0-only
-**/
-
 //
 //  FwData.h
-//  IntelBluetoothFirmware
+//  RealtekBluetoothFirmware
 //
-//  Created by zxystd on 2019/12/22.
-//  Copyright © 2019 zxystd. All rights reserved.
+//  Created by Nguyen12345tt on 2026/12/06.
+//  Copyright © 2026 Nguyen12345tt. All rights reserved.
+//
+//  Based on the IntelBluetoothFirmware skeleton
+//  originally created by qcwap / zxystd <zxystd@foxmail.com> and maintained by lshbluesky.
+//  SPDX-License-Identifier: GPL-3.0-only
 //
 
 #ifndef FwData_h
 #define FwData_h
+
 #include <string.h>
+#include <IOKit/IOLib.h>
 #include <libkern/c++/OSData.h>
 #include <libkern/zlib.h>
-#include <zutil.h>
+#include "zutil.h"
 
 struct FwDesc {
     const char *name;
     const unsigned char *var;
-    const long int size; // Kích thước của dữ liệu đã nén
-    const bool compressed;
-    const long int uncompressed_size; // Kích thước của dữ liệu gốc
+    const long int size;
+    const long int orig_size;
 };
 
-#define IBT_FW(fw_name, fw_var, fw_size, fw_compressed, fw_uncompressed_size) \
-    .name = fw_name, .var = fw_var, .size = fw_size, .compressed = fw_compressed, .uncompressed_size = fw_uncompressed_size
-
-// Convenience macro for uncompressed firmware embedded via xxd (e.g. xxd -i file.bin > file.h)
-#define RTL_FW(fw_name, fw_var, fw_len) \
-    .name = fw_name, .var = fw_var, .size = (fw_len), .compressed = false, .uncompressed_size = (fw_len)
-
+#define RTBT_FW(fw_name, fw_var, fw_size, fw_orig_size) \
+    .name = fw_name, .var = fw_var, .size = fw_size, .orig_size = fw_orig_size
 
 extern const struct FwDesc fwList[];
 extern const int fwNumber;
 
-// Khai báo trước hàm uncompressFirmware để getFWDescByName có thể sử dụng
-static inline bool uncompressFirmware(unsigned char *dest, uint *destLen, unsigned char *source, uint sourceLen);
-
-static inline OSData *getFWDescByName(const char* name) {
+static inline const struct FwDesc *findFWDescByName(const char *name)
+{
+    if (!name) {
+        return NULL;
+    }
     for (int i = 0; i < fwNumber; i++) {
         if (strcmp(fwList[i].name, name) == 0) {
-            FwDesc desc = fwList[i];
-            
-            if (desc.compressed) {
-                // Nếu firmware được nén, hãy giải nén nó
-                uint destLen = (uint)desc.uncompressed_size;
-                // Cấp phát bộ đệm cho dữ liệu đã giải nén
-                unsigned char* uncompressed_data = (unsigned char*)IOMalloc(destLen);
-                if (!uncompressed_data) {
-                    // Xử lý lỗi không cấp phát được bộ nhớ
-                    return NULL;
-                }
-                
-                // Gọi hàm giải nén
-                if (uncompressFirmware(uncompressed_data, &destLen, (unsigned char*)desc.var, (uint)desc.size)) {
-                    // Tạo đối tượng OSData từ dữ liệu đã giải nén
-                    OSData* data = OSData::withBytes(uncompressed_data, destLen);
-                    // Giải phóng bộ đệm đã cấp phát
-                    IOFree(uncompressed_data, desc.uncompressed_size);
-                    return data;
-                } else {
-                    // Xử lý lỗi giải nén
-                    IOFree(uncompressed_data, desc.uncompressed_size);
-                    return NULL;
-                }
-            } else {
-                // Nếu không được nén, trả về trực tiếp
-                return OSData::withBytes(desc.var, (unsigned int)desc.size);
-            }
+            return &fwList[i];
         }
     }
     return NULL;
 }
 
-static inline bool uncompressFirmware(unsigned char *dest, uint *destLen, unsigned char *source, uint sourceLen)
+static inline bool uncompressFirmware(unsigned char *dest, uint *destLen, const unsigned char *source, uint sourceLen)
 {
     z_stream stream;
     int err;
-    
-    stream.next_in = source;
+
+    bzero(&stream, sizeof(stream));
+    stream.next_in = (Bytef *)source;
     stream.avail_in = sourceLen;
     stream.next_out = dest;
     stream.avail_out = *destLen;
     stream.zalloc = zcalloc;
     stream.zfree = zcfree;
+
     err = inflateInit(&stream);
     if (err != Z_OK) {
         return false;
@@ -100,6 +71,26 @@ static inline bool uncompressFirmware(unsigned char *dest, uint *destLen, unsign
 
     err = inflateEnd(&stream);
     return err == Z_OK;
+}
+
+static inline OSData *decompressFWDesc(const struct FwDesc *desc)
+{
+    if (!desc || desc->size <= 0 || desc->orig_size <= 0) {
+        return NULL;
+    }
+    uint allocBytes = (uint)desc->orig_size;
+    uint actualBytes = allocBytes;
+    unsigned char *rawBuf = (unsigned char *)IOMalloc(allocBytes);
+    if (!rawBuf) {
+        return NULL;
+    }
+    if (!uncompressFirmware(rawBuf, &actualBytes, desc->var, (uint)desc->size)) {
+        IOFree(rawBuf, allocBytes);
+        return NULL;
+    }
+    OSData *fwData = OSData::withBytes(rawBuf, actualBytes);
+    IOFree(rawBuf, allocBytes);
+    return fwData;
 }
 
 #endif /* FwData_h */

@@ -6,63 +6,234 @@
 	objectVersion = 50;
 	objects = {
 
+/* Begin PBXAggregateTarget section */
+		A10000012677F81B005041A3 /* Package */ = {
+			isa = PBXAggregateTarget;
+			buildConfigurationList = A10000022677F81B005041A3 /* Build configuration list for PBXAggregateTarget "Package" */;
+			buildPhases = (
+				A10000032677F829005041A3 /* Archive */,
+			);
+			dependencies = (
+				A10000042677F823005041A3 /* PBXTargetDependency */,
+				A10000052677F823005041A3 /* PBXTargetDependency */,
+				A10000062677F823005041A3 /* PBXTargetDependency */,
+			);
+			name = Package;
+			productName = Package;
+		};
+/* End PBXAggregateTarget section */
+
 /* Begin PBXBuildFile section */
-		CB58DBCB2FAC255600A821A3 /* scripts in Resources */ = {isa = PBXBuildFile; fileRef = CB58DBC72FAC255600A821A3 /* scripts */; };
-		CB58DBCC2FAC255600A821A3 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = CB58DBC82FAC255600A821A3 /* LICENSE */; };
-		CB58DBCD2FAC255600A821A3 /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = CB58DBC92FAC255600A821A3 /* README.md */; };
-		CB58DBCE2FAC255600A821A3 /* RealtekBluetoothFirmware in Resources */ = {isa = PBXBuildFile; fileRef = CB58DBCA2FAC255600A821A3 /* RealtekBluetoothFirmware */; };
+		B1000001255FD4DF005B50EB /* FwBinary.cpp in Sources */ = {isa = PBXBuildFile; fileRef = C1000001255FD4DF005B50EB /* FwBinary.cpp */; };
+		B10000022525921B009AC958 /* libkmod.a in Frameworks */ = {isa = PBXBuildFile; fileRef = C10000022525921B009AC958 /* libkmod.a */; };
+		B1000003237C20FF000CB269 /* RealtekBluetoothFirmware.hpp in Headers */ = {isa = PBXBuildFile; fileRef = C1000003237C20FF000CB269 /* RealtekBluetoothFirmware.hpp */; };
+		B1000004237C20FF000CB269 /* RealtekBluetoothFirmware.cpp in Sources */ = {isa = PBXBuildFile; fileRef = C1000004237C20FF000CB269 /* RealtekBluetoothFirmware.cpp */; };
+		B1000005261EAA240093D94D /* zutil.c in Sources */ = {isa = PBXBuildFile; fileRef = C1000005261EAA240093D94D /* zutil.c */; };
+		B1000006261EAA240093D94D /* zutil.h in Headers */ = {isa = PBXBuildFile; fileRef = C1000006261EAA240093D94D /* zutil.h */; };
+		B10000072380DB0D006000F5 /* BtRealtek.cpp in Sources */ = {isa = PBXBuildFile; fileRef = C10000072380DB0D006000F5 /* BtRealtek.cpp */; };
+		B10000082380DA75006000F5 /* BtRealtek.hpp in Headers */ = {isa = PBXBuildFile; fileRef = C10000082380DA75006000F5 /* BtRealtek.hpp */; };
+		B100000926576775000939CF /* linux.h in Headers */ = {isa = PBXBuildFile; fileRef = C100000926576775000939CF /* linux.h */; };
+		B100000A2657B7BF000939CF /* USBDeviceController.cpp in Sources */ = {isa = PBXBuildFile; fileRef = C100000A2657B7BF000939CF /* USBDeviceController.cpp */; };
+		B100000B2657B7BF000939CF /* USBDeviceController.hpp in Headers */ = {isa = PBXBuildFile; fileRef = C100000B2657B7BF000939CF /* USBDeviceController.hpp */; };
+		B100000C23AF9B3C00551995 /* FwData.h in Headers */ = {isa = PBXBuildFile; fileRef = C100000C23AF9B3C00551995 /* FwData.h */; };
+		B100000D2380E5FC006000F5 /* Hci.h in Headers */ = {isa = PBXBuildFile; fileRef = C100000D2380E5FC006000F5 /* Hci.h */; };
+		B100000E2396ACAB0088EBE4 /* Log.h in Headers */ = {isa = PBXBuildFile; fileRef = C100000E2396ACAB0088EBE4 /* Log.h */; };
+		B10000102798ED5100EDBD8E /* RealtekBTPatcher.cpp in Sources */ = {isa = PBXBuildFile; fileRef = C10000102798ED5100EDBD8E /* RealtekBTPatcher.cpp */; };
+		B10000112798ED8D00EDBD8E /* RealtekBTPatcher.hpp in Headers */ = {isa = PBXBuildFile; fileRef = C10000112798ED8D00EDBD8E /* RealtekBTPatcher.hpp */; };
+		B10000122798F0E000EDBD8E /* libkmod.a in Frameworks */ = {isa = PBXBuildFile; fileRef = C10000022525921B009AC958 /* libkmod.a */; };
+		B10000132798F22500EDBD8E /* plugin_start.cpp in Sources */ = {isa = PBXBuildFile; fileRef = C10000132798F1E000EDBD8E /* plugin_start.cpp */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		D10000012677F823005041A3 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E1000000237C20FF000CB269 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E1000001237C20FF000CB269;
+			remoteInfo = RealtekBluetoothFirmware;
+		};
+		D10000022677F823005041A3 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E1000000237C20FF000CB269 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E10000022406C4AA00497626;
+			remoteInfo = RealtekBluetoothInjector;
+		};
+		D10000032677F823005041A3 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E1000000237C20FF000CB269 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E10000032798ED5100EDBD8E;
+			remoteInfo = RealtekBTPatcher;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
-		CB58DBBA2FAC234200A821A3 /* RealtekBluetoothFirmware.kext */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; name = RealtekBluetoothFirmware.kext; path = /Users/nguyen/Downloads/RealtekBluetoothFirmware/build/Debug/RealtekBluetoothFirmware.kext; sourceTree = "<absolute>"; };
-		CB58DBC72FAC255600A821A3 /* scripts */ = {isa = PBXFileReference; lastKnownFileType = folder; path = scripts; sourceTree = "<group>"; };
-		CB58DBC82FAC255600A821A3 /* LICENSE */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = LICENSE; sourceTree = "<group>"; };
-		CB58DBC92FAC255600A821A3 /* README.md */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
-		CB58DBCA2FAC255600A821A3 /* RealtekBluetoothFirmware */ = {isa = PBXFileReference; lastKnownFileType = folder; path = RealtekBluetoothFirmware; sourceTree = "<group>"; };
+		C1000001255FD4DF005B50EB /* FwBinary.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = FwBinary.cpp; path = RealtekBluetoothFirmware/FwBinary.cpp; sourceTree = "<group>"; };
+		C10000022525921B009AC958 /* libkmod.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = libkmod.a; path = MacKernelSDK/Library/x86_64/libkmod.a; sourceTree = "<group>"; };
+		C1000003237C20FF000CB269 /* RealtekBluetoothFirmware.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = RealtekBluetoothFirmware.hpp; sourceTree = "<group>"; };
+		C1000004237C20FF000CB269 /* RealtekBluetoothFirmware.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = RealtekBluetoothFirmware.cpp; sourceTree = "<group>"; };
+		C1000005261EAA240093D94D /* zutil.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = zutil.c; sourceTree = "<group>"; };
+		C1000006261EAA240093D94D /* zutil.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = zutil.h; sourceTree = "<group>"; };
+		C10000072380DB0D006000F5 /* BtRealtek.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = BtRealtek.cpp; sourceTree = "<group>"; };
+		C10000082380DA75006000F5 /* BtRealtek.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = BtRealtek.hpp; sourceTree = "<group>"; };
+		C100000926576775000939CF /* linux.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = linux.h; sourceTree = "<group>"; };
+		C100000A2657B7BF000939CF /* USBDeviceController.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = USBDeviceController.cpp; sourceTree = "<group>"; };
+		C100000B2657B7BF000939CF /* USBDeviceController.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = USBDeviceController.hpp; sourceTree = "<group>"; };
+		C100000C23AF9B3C00551995 /* FwData.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FwData.h; sourceTree = "<group>"; };
+		C100000D2380E5FC006000F5 /* Hci.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Hci.h; sourceTree = "<group>"; };
+		C100000E2396ACAB0088EBE4 /* Log.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Log.h; sourceTree = "<group>"; };
+		C100000F237C20FF000CB269 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		C10000102798ED5100EDBD8E /* RealtekBTPatcher.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = RealtekBTPatcher.cpp; sourceTree = "<group>"; };
+		C10000112798ED8D00EDBD8E /* RealtekBTPatcher.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = RealtekBTPatcher.hpp; sourceTree = "<group>"; };
+		C10000122798ED5100EDBD8E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		C10000132798F1E000EDBD8E /* plugin_start.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = plugin_start.cpp; path = Lilu.kext/Contents/Resources/Library/plugin_start.cpp; sourceTree = "<group>"; };
+		C10000142406C4AA00497626 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		C1000020252736AD00445985 /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE; sourceTree = "<group>"; };
+		C1000021252736CB00445985 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		C1000022252736DD00445985 /* LICENCE.rtlwifi_firmware.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "LICENCE.rtlwifi_firmware.txt"; sourceTree = "<group>"; };
+		C1000030237C20FF000CB269 /* RealtekBluetoothFirmware.kext */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RealtekBluetoothFirmware.kext; sourceTree = BUILT_PRODUCTS_DIR; };
+		C10000312406C4AA00497626 /* RealtekBluetoothInjector.kext */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RealtekBluetoothInjector.kext; sourceTree = BUILT_PRODUCTS_DIR; };
+		C10000322798ED5100EDBD8E /* RealtekBTPatcher.kext */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RealtekBTPatcher.kext; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		CB58DBB72FAC234200A821A3 /* Frameworks */ = {
+		F1000001237C20FF000CB269 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B10000022525921B009AC958 /* libkmod.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F10000022798ED5100EDBD8E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10000122798F0E000EDBD8E /* libkmod.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		CB58DBB02FAC234200A821A3 = {
+		10000001237C20FF000CB269 = {
 			isa = PBXGroup;
 			children = (
-				CB58DBC82FAC255600A821A3 /* LICENSE */,
-				CB58DBC92FAC255600A821A3 /* README.md */,
-				CB58DBCA2FAC255600A821A3 /* RealtekBluetoothFirmware */,
-				CB58DBC72FAC255600A821A3 /* scripts */,
+				C1000021252736CB00445985 /* README.md */,
+				C1000020252736AD00445985 /* LICENSE */,
+				C1000022252736DD00445985 /* LICENCE.rtlwifi_firmware.txt */,
+				10000002237C20FF000CB269 /* RealtekBluetoothFirmware */,
+				100000032406C4AA00497626 /* RealtekBluetoothInjector */,
+				100000042798ED5100EDBD8E /* RealtekBTPatcher */,
+				10000005237C20FF000CB269 /* Products */,
+				100000062525921B009AC958 /* Frameworks */,
+				10000007261EA4350093D94D /* Generated */,
 			);
+			sourceTree = "<group>";
+		};
+		10000002237C20FF000CB269 /* RealtekBluetoothFirmware */ = {
+			isa = PBXGroup;
+			children = (
+				C1000005261EAA240093D94D /* zutil.c */,
+				C1000006261EAA240093D94D /* zutil.h */,
+				C100000926576775000939CF /* linux.h */,
+				C100000C23AF9B3C00551995 /* FwData.h */,
+				C100000E2396ACAB0088EBE4 /* Log.h */,
+				C100000D2380E5FC006000F5 /* Hci.h */,
+				C10000082380DA75006000F5 /* BtRealtek.hpp */,
+				C10000072380DB0D006000F5 /* BtRealtek.cpp */,
+				C100000A2657B7BF000939CF /* USBDeviceController.cpp */,
+				C100000B2657B7BF000939CF /* USBDeviceController.hpp */,
+				C1000004237C20FF000CB269 /* RealtekBluetoothFirmware.cpp */,
+				C1000003237C20FF000CB269 /* RealtekBluetoothFirmware.hpp */,
+				C100000F237C20FF000CB269 /* Info.plist */,
+			);
+			path = RealtekBluetoothFirmware;
+			sourceTree = "<group>";
+		};
+		100000032406C4AA00497626 /* RealtekBluetoothInjector */ = {
+			isa = PBXGroup;
+			children = (
+				C10000142406C4AA00497626 /* Info.plist */,
+			);
+			path = RealtekBluetoothInjector;
+			sourceTree = "<group>";
+		};
+		100000042798ED5100EDBD8E /* RealtekBTPatcher */ = {
+			isa = PBXGroup;
+			children = (
+				C10000102798ED5100EDBD8E /* RealtekBTPatcher.cpp */,
+				C10000112798ED8D00EDBD8E /* RealtekBTPatcher.hpp */,
+				C10000122798ED5100EDBD8E /* Info.plist */,
+			);
+			path = RealtekBTPatcher;
+			sourceTree = "<group>";
+		};
+		10000005237C20FF000CB269 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				C1000030237C20FF000CB269 /* RealtekBluetoothFirmware.kext */,
+				C10000312406C4AA00497626 /* RealtekBluetoothInjector.kext */,
+				C10000322798ED5100EDBD8E /* RealtekBTPatcher.kext */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		100000062525921B009AC958 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				C10000022525921B009AC958 /* libkmod.a */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		10000007261EA4350093D94D /* Generated */ = {
+			isa = PBXGroup;
+			children = (
+				C10000132798F1E000EDBD8E /* plugin_start.cpp */,
+				C1000001255FD4DF005B50EB /* FwBinary.cpp */,
+			);
+			name = Generated;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXHeadersBuildPhase section */
-		CB58DBB52FAC234200A821A3 /* Headers */ = {
+		20000001237C20FF000CB269 /* Headers */ = {
 			isa = PBXHeadersBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B100000B2657B7BF000939CF /* USBDeviceController.hpp in Headers */,
+				B10000082380DA75006000F5 /* BtRealtek.hpp in Headers */,
+				B100000926576775000939CF /* linux.h in Headers */,
+				B1000003237C20FF000CB269 /* RealtekBluetoothFirmware.hpp in Headers */,
+				B1000006261EAA240093D94D /* zutil.h in Headers */,
+				B100000C23AF9B3C00551995 /* FwData.h in Headers */,
+				B100000D2380E5FC006000F5 /* Hci.h in Headers */,
+				B100000E2396ACAB0088EBE4 /* Log.h in Headers */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		200000022798ED5100EDBD8E /* Headers */ = {
+			isa = PBXHeadersBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10000112798ED8D00EDBD8E /* RealtekBTPatcher.hpp in Headers */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXHeadersBuildPhase section */
 
 /* Begin PBXNativeTarget section */
-		CB58DBB92FAC234200A821A3 /* RealtekBluetoothFirmware */ = {
+		E1000001237C20FF000CB269 /* RealtekBluetoothFirmware */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = CB58DBC42FAC234200A821A3 /* Build configuration list for PBXNativeTarget "RealtekBluetoothFirmware" */;
+			buildConfigurationList = 30000002237C20FF000CB269 /* Build configuration list for PBXNativeTarget "RealtekBluetoothFirmware" */;
 			buildPhases = (
-				CB58DBB52FAC234200A821A3 /* Headers */,
-				CB58DBB62FAC234200A821A3 /* Sources */,
-				CB58DBB72FAC234200A821A3 /* Frameworks */,
-				CB58DBB82FAC234200A821A3 /* Resources */,
+				400000012526E44A00445985 /* Generate Firmware */,
+				20000001237C20FF000CB269 /* Headers */,
+				50000001237C20FF000CB269 /* Sources */,
+				F1000001237C20FF000CB269 /* Frameworks */,
 			);
 			buildRules = (
 			);
@@ -70,24 +241,65 @@
 			);
 			name = RealtekBluetoothFirmware;
 			productName = RealtekBluetoothFirmware;
-			productReference = CB58DBBA2FAC234200A821A3 /* RealtekBluetoothFirmware.kext */;
+			productReference = C1000030237C20FF000CB269 /* RealtekBluetoothFirmware.kext */;
+			productType = "com.apple.product-type.kernel-extension";
+		};
+		E10000022406C4AA00497626 /* RealtekBluetoothInjector */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 300000032406C4AA00497626 /* Build configuration list for PBXNativeTarget "RealtekBluetoothInjector" */;
+			buildPhases = (
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = RealtekBluetoothInjector;
+			productName = RealtekBluetoothInjector;
+			productReference = C10000312406C4AA00497626 /* RealtekBluetoothInjector.kext */;
+			productType = "com.apple.product-type.kernel-extension";
+		};
+		E10000032798ED5100EDBD8E /* RealtekBTPatcher */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 300000042798ED5100EDBD8E /* Build configuration list for PBXNativeTarget "RealtekBTPatcher" */;
+			buildPhases = (
+				200000022798ED5100EDBD8E /* Headers */,
+				500000022798ED5100EDBD8E /* Sources */,
+				F10000022798ED5100EDBD8E /* Frameworks */,
+				600000012798ED5100EDBD8E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = RealtekBTPatcher;
+			productName = RealtekBTPatcher;
+			productReference = C10000322798ED5100EDBD8E /* RealtekBTPatcher.kext */;
 			productType = "com.apple.product-type.kernel-extension";
 		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
-		CB58DBB12FAC234200A821A3 /* Project object */ = {
+		E1000000237C20FF000CB269 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
-				LastUpgradeCheck = 1170;
-				ORGANIZATIONNAME = Nguyen;
+				LastUpgradeCheck = 1500;
+				ORGANIZATIONNAME = Nguyen12345tt;
 				TargetAttributes = {
-					CB58DBB92FAC234200A821A3 = {
-						CreatedOnToolsVersion = 11.7;
+					A10000012677F81B005041A3 = {
+						CreatedOnToolsVersion = 15.0;
+					};
+					E1000001237C20FF000CB269 = {
+						CreatedOnToolsVersion = 15.0;
+					};
+					E10000022406C4AA00497626 = {
+						CreatedOnToolsVersion = 15.0;
+					};
+					E10000032798ED5100EDBD8E = {
+						CreatedOnToolsVersion = 15.0;
 					};
 				};
 			};
-			buildConfigurationList = CB58DBB42FAC234200A821A3 /* Build configuration list for PBXProject "RealtekBluetoothFirmware" */;
+			buildConfigurationList = 30000001237C20FF000CB269 /* Build configuration list for PBXProject "RealtekBluetoothFirmware" */;
 			compatibilityVersion = "Xcode 9.3";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
@@ -95,45 +307,131 @@
 				en,
 				Base,
 			);
-			mainGroup = CB58DBB02FAC234200A821A3;
-			productRefGroup = CB58DBB02FAC234200A821A3;
+			mainGroup = 10000001237C20FF000CB269;
+			productRefGroup = 10000005237C20FF000CB269 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				CB58DBB92FAC234200A821A3 /* RealtekBluetoothFirmware */,
+				E1000001237C20FF000CB269 /* RealtekBluetoothFirmware */,
+				E10000022406C4AA00497626 /* RealtekBluetoothInjector */,
+				E10000032798ED5100EDBD8E /* RealtekBTPatcher */,
+				A10000012677F81B005041A3 /* Package */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		CB58DBB82FAC234200A821A3 /* Resources */ = {
+		600000012798ED5100EDBD8E /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				CB58DBCD2FAC255600A821A3 /* README.md in Resources */,
-				CB58DBCC2FAC255600A821A3 /* LICENSE in Resources */,
-				CB58DBCB2FAC255600A821A3 /* scripts in Resources */,
-				CB58DBCE2FAC255600A821A3 /* RealtekBluetoothFirmware in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		A10000032677F829005041A3 /* Archive */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = Archive;
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "cd \"${TARGET_BUILD_DIR}\"\n\ndist=()\nif [ -d \"$DWARF_DSYM_FILE_NAME\" ]; then dist+=(\"$DWARF_DSYM_FILE_NAME\"); fi\n\nfor kext in *.kext; do\n  dist+=(\"$kext\")\ndone\n\narchive=\"${PRODUCT_NAME}-${MODULE_VERSION}-$(echo $CONFIGURATION | tr /a-z/ /A-Z/).zip\"\nrm -rf *.zip\nzip -qry -FS \"${archive}\" \"${dist[@]}\"\n";
+		};
+		400000012526E44A00445985 /* Generate Firmware */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Generate Firmware";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(PROJECT_DIR)/RealtekBluetoothFirmware/FwBinary.cpp",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "/bin/bash \"${PROJECT_DIR}/scripts/fw_gen.sh\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
-		CB58DBB62FAC234200A821A3 /* Sources */ = {
+		50000001237C20FF000CB269 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B1000005261EAA240093D94D /* zutil.c in Sources */,
+				B1000001255FD4DF005B50EB /* FwBinary.cpp in Sources */,
+				B100000A2657B7BF000939CF /* USBDeviceController.cpp in Sources */,
+				B10000072380DB0D006000F5 /* BtRealtek.cpp in Sources */,
+				B1000004237C20FF000CB269 /* RealtekBluetoothFirmware.cpp in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		500000022798ED5100EDBD8E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10000132798F22500EDBD8E /* plugin_start.cpp in Sources */,
+				B10000102798ED5100EDBD8E /* RealtekBTPatcher.cpp in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		A10000042677F823005041A3 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E1000001237C20FF000CB269 /* RealtekBluetoothFirmware */;
+			targetProxy = D10000012677F823005041A3 /* PBXContainerItemProxy */;
+		};
+		A10000052677F823005041A3 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E10000022406C4AA00497626 /* RealtekBluetoothInjector */;
+			targetProxy = D10000022677F823005041A3 /* PBXContainerItemProxy */;
+		};
+		A10000062677F823005041A3 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E10000032798ED5100EDBD8E /* RealtekBTPatcher */;
+			targetProxy = D10000032677F823005041A3 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
-		CB58DBC22FAC234200A821A3 /* Debug */ = {
+		700000012677F81B005041A3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = RealtekBluetoothFirmware;
+			};
+			name = Debug;
+		};
+		700000022677F81B005041A3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = RealtekBluetoothFirmware;
+			};
+			name = Release;
+		};
+		70000003237C20FF000CB269 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = x86_64;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
@@ -147,7 +445,6 @@
 				CLANG_WARN_CONSTANT_CONVERSION = YES;
 				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
 				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
-				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
 				CLANG_WARN_EMPTY_BODY = YES;
 				CLANG_WARN_ENUM_CONVERSION = YES;
 				CLANG_WARN_INFINITE_RECURSION = YES;
@@ -162,12 +459,13 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "";
+				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
-				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_OPTIMIZATION_LEVEL = 0;
 				GCC_PREPROCESSOR_DEFINITIONS = (
@@ -175,23 +473,26 @@
 					"$(inherited)",
 				);
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_DEPRECATED_FUNCTIONS = NO;
 				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
 				GCC_WARN_UNDECLARED_SELECTOR = YES;
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 10.15;
+				MACOSX_DEPLOYMENT_TARGET = 10.12;
+				MODULE_VERSION = 1.0.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
-				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = macosx;
+				WRAPPER_EXTENSION = kext;
 			};
 			name = Debug;
 		};
-		CB58DBC32FAC234200A821A3 /* Release */ = {
+		70000004237C20FF000CB269 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = x86_64;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
@@ -205,7 +506,6 @@
 				CLANG_WARN_CONSTANT_CONVERSION = YES;
 				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
 				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
-				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
 				CLANG_WARN_EMPTY_BODY = YES;
 				CLANG_WARN_ENUM_CONVERSION = YES;
 				CLANG_WARN_INFINITE_RECURSION = YES;
@@ -220,6 +520,8 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "";
+				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
@@ -227,72 +529,175 @@
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_DEPRECATED_FUNCTIONS = NO;
 				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
 				GCC_WARN_UNDECLARED_SELECTOR = YES;
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 10.15;
+				MACOSX_DEPLOYMENT_TARGET = 10.12;
+				MODULE_VERSION = 1.0.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = macosx;
+				WRAPPER_EXTENSION = kext;
 			};
 			name = Release;
 		};
-		CB58DBC52FAC234200A821A3 /* Debug */ = {
+		70000005237C20FF000CB269 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
-				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1.0.0d1;
-				DEVELOPMENT_TEAM = M37Q3BB5FF;
 				INFOPLIST_FILE = RealtekBluetoothFirmware/Info.plist;
-				MODULE_NAME = Nguyen.RealtekBluetoothFirmware;
-				MODULE_VERSION = 1.0.0d1;
-				PRODUCT_BUNDLE_IDENTIFIER = Nguyen.RealtekBluetoothFirmware;
+				KERNEL_EXTENSION_HEADER_SEARCH_PATHS = "$(PROJECT_DIR)/MacKernelSDK/Headers";
+				KERNEL_FRAMEWORK_HEADERS = "$(PROJECT_DIR)/MacKernelSDK/Headers";
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/MacKernelSDK/Library/x86_64",
+				);
+				MODULE_NAME = com.realtek.RealtekBluetoothFirmware;
+				MODULE_VERSION = "$(MODULE_VERSION)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.realtek.RealtekBluetoothFirmware;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				WRAPPER_EXTENSION = kext;
 			};
 			name = Debug;
 		};
-		CB58DBC62FAC234200A821A3 /* Release */ = {
+		70000006237C20FF000CB269 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
-				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1.0.0d1;
-				DEVELOPMENT_TEAM = M37Q3BB5FF;
 				INFOPLIST_FILE = RealtekBluetoothFirmware/Info.plist;
-				MODULE_NAME = Nguyen.RealtekBluetoothFirmware;
-				MODULE_VERSION = 1.0.0d1;
-				PRODUCT_BUNDLE_IDENTIFIER = Nguyen.RealtekBluetoothFirmware;
+				KERNEL_EXTENSION_HEADER_SEARCH_PATHS = "$(PROJECT_DIR)/MacKernelSDK/Headers";
+				KERNEL_FRAMEWORK_HEADERS = "$(PROJECT_DIR)/MacKernelSDK/Headers";
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/MacKernelSDK/Library/x86_64",
+				);
+				MODULE_NAME = com.realtek.RealtekBluetoothFirmware;
+				MODULE_VERSION = "$(MODULE_VERSION)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.realtek.RealtekBluetoothFirmware;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				WRAPPER_EXTENSION = kext;
+			};
+			name = Release;
+		};
+		700000072406C4AA00497626 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGNING_ALLOWED = NO;
+				INFOPLIST_FILE = RealtekBluetoothInjector/Info.plist;
+				MODULE_NAME = com.realtek.RealtekBluetoothInjector;
+				MODULE_VERSION = "$(MODULE_VERSION)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.realtek.RealtekBluetoothInjector;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		700000082406C4AA00497626 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGNING_ALLOWED = NO;
+				INFOPLIST_FILE = RealtekBluetoothInjector/Info.plist;
+				MODULE_NAME = com.realtek.RealtekBluetoothInjector;
+				MODULE_VERSION = "$(MODULE_VERSION)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.realtek.RealtekBluetoothInjector;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		700000092798ED5100EDBD8E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = "$(MODULE_VERSION)";
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"MODULE_VERSION=$(MODULE_VERSION)",
+					"PRODUCT_NAME=$(PRODUCT_NAME)",
+				);
+				HEADER_SEARCH_PATHS = "${PROJECT_DIR}/Lilu.kext/Contents/Resources";
+				INFOPLIST_FILE = RealtekBTPatcher/Info.plist;
+				KERNEL_EXTENSION_HEADER_SEARCH_PATHS = "$(PROJECT_DIR)/MacKernelSDK/Headers";
+				KERNEL_FRAMEWORK_HEADERS = "$(PROJECT_DIR)/MacKernelSDK/Headers";
+				LIBRARY_SEARCH_PATHS = "$(PROJECT_DIR)/MacKernelSDK/Library/x86_64";
+				MARKETING_VERSION = "$(MODULE_VERSION)";
+				MODULE_NAME = com.realtek.RealtekBTPatcher;
+				MODULE_START = RealtekBTPatcher_kern_start;
+				MODULE_STOP = RealtekBTPatcher_kern_stop;
+				MODULE_VERSION = "$(MODULE_VERSION)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.realtek.RealtekBTPatcher;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		7000000A2798ED5100EDBD8E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = "$(MODULE_VERSION)";
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"MODULE_VERSION=$(MODULE_VERSION)",
+					"PRODUCT_NAME=$(PRODUCT_NAME)",
+				);
+				HEADER_SEARCH_PATHS = "${PROJECT_DIR}/Lilu.kext/Contents/Resources";
+				INFOPLIST_FILE = RealtekBTPatcher/Info.plist;
+				KERNEL_EXTENSION_HEADER_SEARCH_PATHS = "$(PROJECT_DIR)/MacKernelSDK/Headers";
+				KERNEL_FRAMEWORK_HEADERS = "$(PROJECT_DIR)/MacKernelSDK/Headers";
+				LIBRARY_SEARCH_PATHS = "$(PROJECT_DIR)/MacKernelSDK/Library/x86_64";
+				MARKETING_VERSION = "$(MODULE_VERSION)";
+				MODULE_NAME = com.realtek.RealtekBTPatcher;
+				MODULE_START = RealtekBTPatcher_kern_start;
+				MODULE_STOP = RealtekBTPatcher_kern_stop;
+				MODULE_VERSION = "$(MODULE_VERSION)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.realtek.RealtekBTPatcher;
+				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
 			name = Release;
 		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		CB58DBB42FAC234200A821A3 /* Build configuration list for PBXProject "RealtekBluetoothFirmware" */ = {
+		A10000022677F81B005041A3 /* Build configuration list for PBXAggregateTarget "Package" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				CB58DBC22FAC234200A821A3 /* Debug */,
-				CB58DBC32FAC234200A821A3 /* Release */,
+				700000012677F81B005041A3 /* Debug */,
+				700000022677F81B005041A3 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		CB58DBC42FAC234200A821A3 /* Build configuration list for PBXNativeTarget "RealtekBluetoothFirmware" */ = {
+		30000001237C20FF000CB269 /* Build configuration list for PBXProject "RealtekBluetoothFirmware" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				CB58DBC52FAC234200A821A3 /* Debug */,
-				CB58DBC62FAC234200A821A3 /* Release */,
+				70000003237C20FF000CB269 /* Debug */,
+				70000004237C20FF000CB269 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		30000002237C20FF000CB269 /* Build configuration list for PBXNativeTarget "RealtekBluetoothFirmware" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				70000005237C20FF000CB269 /* Debug */,
+				70000006237C20FF000CB269 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		300000032406C4AA00497626 /* Build configuration list for PBXNativeTarget "RealtekBluetoothInjector" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				700000072406C4AA00497626 /* Debug */,
+				700000082406C4AA00497626 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		300000042798ED5100EDBD8E /* Build configuration list for PBXNativeTarget "RealtekBTPatcher" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				700000092798ED5100EDBD8E /* Debug */,
+				7000000A2798ED5100EDBD8E /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
 	};
-	rootObject = CB58DBB12FAC234200A821A3 /* Project object */;
+	rootObject = E1000000237C20FF000CB269 /* Project object */;
 }

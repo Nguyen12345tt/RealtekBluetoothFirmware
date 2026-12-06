@@ -1,42 +1,43 @@
+//
+//  RealtekBluetoothFirmware.hpp
+//  RealtekBluetoothFirmware
+//
+//  Created by Nguyen12345tt on 2026/12/06.
+//  Copyright © 2026 Nguyen12345tt. All rights reserved.
+//
+//  Based on the IntelBluetoothFirmware skeleton
+//  originally created by zxystd <zxystd@foxmail.com> and maintained by lshbluesky.
+//  SPDX-License-Identifier: GPL-3.0-only
+//
+
 #ifndef RealtekBluetoothFirmware_hpp
 #define RealtekBluetoothFirmware_hpp
 
-#include <IOKit/usb/IOUSBHostDevice.h>
+#include <IOKit/IOLib.h>
 #include <IOKit/IOService.h>
-#include "BtRtl.h"
+#include <IOKit/usb/USB.h>
+#include <IOKit/usb/IOUSBHostDevice.h>
+#include <libkern/OSKextLib.h>
+
+#include "BtRealtek.hpp"
 
 class RealtekBluetoothFirmware : public IOService {
     OSDeclareDefaultStructors(RealtekBluetoothFirmware)
 
-private:
-    /**
-     *  The underlying Realtek controller object that handles device-specific operations.
-     */
-    BtRtl *m_pController;
-
-    /**
-     *  The USB device object provided by I/O Kit.
-     */
-    IOUSBHostDevice *m_pUSBDevice;
-
 public:
-    /**
-     *  Called by I/O Kit to determine if this driver should attach to the given provider.
-     *  We will perform device matching based on VID/PID here.
-     */
-    virtual IOService *probe(IOService *provider, SInt32 *score) override;
+    bool init(OSDictionary *dictionary = NULL) override;
+    void free() override;
+    bool start(IOService *provider) override;
+    void stop(IOService *provider) override;
+    IOService *probe(IOService *provider, SInt32 *score) override;
+    IOReturn setPowerState(unsigned long powerStateOrdinal, IOService *whatDevice) override;
 
-    /**
-     *  Called by I/O Kit when the driver is attaching to the provider.
-     *  This is where we initialize the controller and start the firmware upload process.
-     */
-    virtual bool start(IOService *provider) override;
+private:
+    void cleanUp();
+    void publishReg(bool isSucceed, const char *fwName, const char *hwInfo, uint8_t romVersion);
 
-    /**
-     *  Called by I/O Kit when the driver is detaching.
-     *  We clean up our resources here.
-     */
-    virtual void stop(IOService *provider) override;
+    BtRealtek *m_pBtRealtek {NULL};
+    IOUSBHostDevice *m_pDevice {NULL};
 };
 
 #endif /* RealtekBluetoothFirmware_hpp */

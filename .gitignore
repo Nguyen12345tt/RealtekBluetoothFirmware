@@ -4,6 +4,8 @@ build
 xcuserdata
 xcshareddata
 project.xcworkspace
+FwBinary.cpp
 MacKernelSDK
 Lilu.kext
 zlib_compress_fw.pyc
+__pycache__

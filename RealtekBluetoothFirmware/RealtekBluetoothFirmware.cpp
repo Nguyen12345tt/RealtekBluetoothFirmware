@@ -1,118 +1,200 @@
+//
+//  RealtekBluetoothFirmware.cpp
+//  RealtekBluetoothFirmware
+//
+//  Created by Nguyen12345tt on 2026/12/06.
+//  Copyright © 2026 Nguyen12345tt. All rights reserved.
+//
+//  Based on the IntelBluetoothFirmware skeleton
+//  originally created by zxystd <zxystd@foxmail.com> and maintained by lshbluesky.
+//  SPDX-License-Identifier: GPL-3.0-only
+//
+
 #include "RealtekBluetoothFirmware.hpp"
-#include "BtRtl.h"
-#include "RtlBluetoothOps.hpp"
-#include <IOKit/usb/IOUSBHostDevice.h>
-#include <libkern/libkern.h>
-#include "Hci.h"
-#include "linux.h"
+#include "USBDeviceController.hpp"
 #include "Log.h"
 
-// Define the metadata for our new class
+#include <libkern/libkern.h>
+#include <libkern/OSKextLib.h>
+#include <libkern/version.h>
+#include <libkern/OSTypes.h>
+#include <IOKit/usb/StandardUSB.h>
+
+#define super IOService
 OSDefineMetaClassAndStructors(RealtekBluetoothFirmware, IOService)
 
-// A structure to hold the device matching information
-struct USBDeviceID {
-    uint16_t vendorID;
-    uint16_t productID;
+enum { kMyOffPowerState = 0, kMyOnPowerState = 1 };
+
+#define kIOPMPowerOff 0
+
+// Keep kIOPMLowPower as input requirement so IOUSBHostFamily can still enter USB idle suspend.
+static IOPMPowerState kPowerStates[2] = {
+    { 1, kIOPMPowerOff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+    { 1, kIOPMPowerOn, kIOPMPowerOn, kIOPMLowPower, 0, 0, 0, 0, 0, 0, 0, 0 }
 };
 
-// This is the new home for the list of supported devices.
-// It's moved from Info.plist to be more like IntelBluetoothFirmware.
-// You can add new devices here.
-static const USBDeviceID supportedDevices[] = {
-    { 0x0BDA, 0x8761 }, // 34657
-    { 0x0BDA, 0x8821 }, // 34849
-    { 0x0BDA, 0xB720 }, // 46880
-    { 0x0BDA, 0xB723 }, // 46883
-    { 0x0BDA, 0xB728 }, // 46888
-    { 0x0BDA, 0xB822 }, // 47138
-    { 0x0BDA, 0xC821 }, // 51233
-    { 0x0BDA, 0xC82C }, // 51244
-    { 0x0BDA, 0xD723 }, // 55075
-    { 0x0BDA, 0x1724 }  // 5924
-    // Add new { VendorID, ProductID } pairs here
-};
+bool RealtekBluetoothFirmware::init(OSDictionary *dictionary)
+{
+    RTLog("Driver init()\n");
+    return super::init(dictionary);
+}
+
+void RealtekBluetoothFirmware::free()
+{
+    RTLog("Driver free()\n");
+    super::free();
+}
 
 IOService *RealtekBluetoothFirmware::probe(IOService *provider, SInt32 *score)
 {
-    // Call the parent's probe method first
-    if (super::probe(provider, score) != this) {
-        return nullptr;
+    if (!super::probe(provider, score)) {
+        return NULL;
     }
 
-    // Cast the provider to a USB device
-    m_pUSBDevice = OSDynamicCast(IOUSBHostDevice, provider);
-    if (!m_pUSBDevice) {
-        XYLog("Provider is not an IOUSBHostDevice\n");
-        return nullptr;
+    IOUSBHostDevice *device = OSDynamicCast(IOUSBHostDevice, provider);
+    if (!device) {
+        return NULL;
     }
 
-    // Get the VID and PID from the device
-    uint16_t vendorID = m_pUSBDevice->getDeviceDescriptor()->idVendor;
-    uint16_t productID = m_pUSBDevice->getDeviceDescriptor()->idProduct;
-
-    // Check if the device is in our supported list
-    for (int i = 0; i < sizeof(supportedDevices) / sizeof(USBDeviceID); i++) {
-        if (vendorID == supportedDevices[i].vendorID && productID == supportedDevices[i].productID) {
-            XYLog("Found a supported Realtek device: VID=0x%04x, PID=0x%04x\n", vendorID, productID);
-            
-            // Increase the probe score to make sure this driver is chosen
-            *score += 2000;
-            
-            return this;
-        }
+    const StandardUSB::DeviceDescriptor *devDesc = device->getDeviceDescriptor();
+    if (!devDesc) {
+        return NULL;
     }
 
-    // Not a supported device
-    return nullptr;
+    // Ensure this USB device genuinely exposes a Bluetooth HCI interface (0xE0/0x01/0x01 + Interrupt IN),
+    // preventing false matches on Realtek UVC webcams or Wi-Fi-only adapters when using class personalities.
+    if (!USBDeviceController::hasBluetoothHCIInterface(device)) {
+        return NULL;
+    }
+
+    OSBoolean *alreadyLoaded = OSDynamicCast(OSBoolean, device->getProperty("RealtekFirmwareLoaded"));
+    if (alreadyLoaded && alreadyLoaded->isTrue()) {
+        return NULL;
+    }
+
+    UInt16 vendorID  = USBToHost16(devDesc->idVendor);
+    UInt16 productID = USBToHost16(devDesc->idProduct);
+    RTLog("Matched Realtek Bluetooth USB device: name=%s VID=0x%04x PID=0x%04x\n",
+          device->getName(), vendorID, productID);
+
+    return this;
 }
 
 bool RealtekBluetoothFirmware::start(IOService *provider)
 {
-    XYLog("Starting RealtekBluetoothFirmware driver\n");
+    RTLog("Driver start()\n");
+
+    m_pDevice = OSDynamicCast(IOUSBHostDevice, provider);
+    if (!m_pDevice) {
+        RTLog("Provider is not IOUSBHostDevice\n");
+        return false;
+    }
 
     if (!super::start(provider)) {
-        XYLog("super::start() failed\n");
+        m_pDevice = NULL;
         return false;
     }
 
-    // The provider should be the same USB device we found in probe()
-    m_pUSBDevice = OSDynamicCast(IOUSBHostDevice, provider);
-    if (!m_pUSBDevice) {
-        XYLog("Provider is not an IOUSBHostDevice in start()\n");
+    PMinit();
+    registerPowerDriver(this, kPowerStates, 2);
+    provider->joinPMtree(this);
+    makeUsable();
+
+    uint32_t disableFlag = 0;
+    if (PE_parse_boot_argn("-rtbtfwoff", &disableFlag, sizeof(disableFlag))) {
+        RTLog("Disabled via -rtbtfwoff boot-arg\n");
+        cleanUp();
+        PMstop();
+        super::stop(provider);
         return false;
     }
 
-    // Now, create the controller object which will handle the actual work.
-    m_pController = new RtlBluetoothOps();
-    if (!m_pController) {
-        XYLog("Failed to allocate BtRtl controller\n");
+    if (!m_pDevice->open(this)) {
+        RTLog("Failed to open IOUSBHostDevice\n");
+        cleanUp();
+        PMstop();
+        super::stop(provider);
         return false;
     }
 
-    // Initialize the controller with the USB device
-    if (!m_pController->initWithDevice(this, m_pUSBDevice)) {
-        XYLog("Failed to initialize BtRtl controller\n");
-        OSSafeReleaseNULL(m_pController);
+    m_pBtRealtek = new BtRealtek();
+    if (!m_pBtRealtek || !m_pBtRealtek->initWithDevice(this, m_pDevice)) {
+        RTLog("Failed to initialize BtRealtek USB transport\n");
+        cleanUp();
+        PMstop();
+        super::stop(provider);
         return false;
     }
 
-    XYLog("RealtekBluetoothFirmware driver started successfully\n");
+    if (!m_pBtRealtek->setup()) {
+        RTLog("Realtek Bluetooth firmware setup failed\n");
+        publishReg(false, "", "unknown", 0);
+        cleanUp();
+        PMstop();
+        super::stop(provider);
+        return false;
+    }
+
+    publishReg(true,
+               m_pBtRealtek->getFirmwareName(),
+               m_pBtRealtek->getHwInfo(),
+               m_pBtRealtek->getRomVersion());
+    cleanUp();
+    RTLog("Firmware handoff complete; device released for macOS Bluetooth stack\n");
     return true;
+}
+
+void RealtekBluetoothFirmware::publishReg(bool isSucceed,
+                                          const char *fwName,
+                                          const char *hwInfo,
+                                          uint8_t romVersion)
+{
+    if (!m_pDevice) {
+        return;
+    }
+    m_pDevice->setProperty("FirmwareLoaded", isSucceed);
+    m_pDevice->setProperty("RealtekFirmwareLoaded", isSucceed);
+    if (isSucceed) {
+        if (fwName) {
+            setProperty("fw_name", fwName);
+            m_pDevice->setProperty("fw_name", fwName);
+        }
+        if (hwInfo) {
+            setProperty("hw_info", hwInfo);
+            m_pDevice->setProperty("hw_info", hwInfo);
+        }
+        setProperty("rom_version", (unsigned long long)romVersion, 8);
+    }
+    // Set IORegistry entry name on macOS 12+ (matching IntelBluetoothFirmware), while keeping
+    // the hardware "USB Product Name" property intact so BlueToolFixup's Found_USB_Dongle patch
+    // selects THIRD_PARTY_DONGLE instead of Broadcom BCM_4350C2 VSC initialization.
+    if (version_major >= 21 && isSucceed) {
+        m_pDevice->setName("Bluetooth USB Host Controller");
+    }
+}
+
+void RealtekBluetoothFirmware::cleanUp()
+{
+    OSSafeReleaseNULL(m_pBtRealtek);
+    if (m_pDevice) {
+        if (m_pDevice->isOpen(this)) {
+            m_pDevice->close(this);
+        }
+        m_pDevice = NULL;
+    }
+}
+
+IOReturn RealtekBluetoothFirmware::setPowerState(unsigned long powerStateOrdinal, IOService *whatDevice)
+{
+    (void)powerStateOrdinal;
+    (void)whatDevice;
+    return IOPMAckImplied;
 }
 
 void RealtekBluetoothFirmware::stop(IOService *provider)
 {
-    XYLog("Stopping RealtekBluetoothFirmware driver\n");
-
-    // Clean up the controller object
-    if (m_pController) {
-        if (!m_pController->shutdown()) {
-            XYLog("Controller shutdown failed\n");
-        }
-        m_pController->release();
-        m_pController = nullptr;
-    }
-
+    RTLog("Driver stop()\n");
+    cleanUp();
+    PMstop();
     super::stop(provider);
 }

@@ -1,23 +1,28 @@
 //
 //  linux.h
-//  IntelBluetoothFirmware
+//  RealtekBluetoothFirmware
 //
-//  Created by qcwap on 2021/5/21.
-//  Copyright © 2021 zxystd. All rights reserved.
+//  Created by Nguyen12345tt on 2026/12/06.
+//  Copyright © 2026 Nguyen12345tt. All rights reserved.
+//
+//  Based on the IntelBluetoothFirmware skeleton
+//  originally created by zxystd <zxystd@foxmail.com> and maintained by lshbluesky.
+//  SPDX-License-Identifier: GPL-3.0-only
 //
 
 #ifndef linux_h
 #define linux_h
 
 #include <IOKit/IOTypes.h>
-#include <libkern/OSAtomic.h>
+#include <libkern/OSByteOrder.h>
+#include <string.h>
 
 typedef UInt8  u8;
 typedef UInt16 u16;
 typedef UInt32 u32;
 typedef UInt64 u64;
 
-typedef u8 __u8;
+typedef u8  __u8;
 typedef u16 __u16;
 typedef u32 __u32;
 typedef u64 __u64;
@@ -36,29 +41,42 @@ typedef s16 __s16;
 typedef s32 __s32;
 typedef s64 __s64;
 
-#define __force
+#ifndef ARRAY_SIZE
+#define ARRAY_SIZE(arr) (sizeof(arr) / sizeof((arr)[0]))
+#endif
 
-static inline __u32 __le32_to_cpup(const __le32 *p)
+static inline u16 le16_to_cpu(__le16 val)
 {
-    return (__force __u32)*p;
+    return OSSwapLittleToHostInt16(val);
 }
 
-static inline __u16 __le16_to_cpup(const __le16 *p)
+static inline u32 le32_to_cpu(__le32 val)
 {
-    return (__force __u16)*p;
+    return OSSwapLittleToHostInt32(val);
 }
 
-#define le32_to_cpup __le32_to_cpup
-#define le16_to_cpup __le16_to_cpup
+static inline __le16 cpu_to_le16(u16 val)
+{
+    return OSSwapHostToLittleInt16(val);
+}
+
+static inline __le32 cpu_to_le32(u32 val)
+{
+    return OSSwapHostToLittleInt32(val);
+}
+
+static inline u16 get_unaligned_le16(const void *p)
+{
+    __le16 tmp;
+    memcpy(&tmp, p, sizeof(tmp));
+    return OSSwapLittleToHostInt16(tmp);
+}
 
 static inline u32 get_unaligned_le32(const void *p)
 {
-    return le32_to_cpup((__le32 *)p);
-}
-
-static inline u32 get_unaligned_le16(const void *p)
-{
-    return le16_to_cpup((__le16 *)p);
+    __le32 tmp;
+    memcpy(&tmp, p, sizeof(tmp));
+    return OSSwapLittleToHostInt32(tmp);
 }
 
 #endif /* linux_h */
