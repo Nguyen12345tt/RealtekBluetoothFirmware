@@ -338,6 +338,7 @@
 			);
 			inputFileListPaths = (
 			);
+			alwaysOutOfDate = 1;
 			inputPaths = (
 			);
 			name = "Generate Firmware";
@@ -351,6 +352,7 @@
 			shellScript = "/bin/bash \"${PROJECT_DIR}/scripts/fw_gen.sh\"\n";
 		};
 		A10000032677F829005041A3 /* Archive */ = {
+			alwaysOutOfDate = 1;
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
