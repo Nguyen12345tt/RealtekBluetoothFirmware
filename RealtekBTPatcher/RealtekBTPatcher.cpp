@@ -359,29 +359,24 @@ IOReturn CRealtekBTPatcher::newHostDeviceRequest(void *that, IOService *provider
     HciCommandHdr *hdr = nullptr;
     char hciBuf[MAX_HCI_BUF_LEN] = {0};
 
-    // HCI commands arrive as USB class device requests with a data stage of at least one
-    // HCI command header.  Only inspect payloads that satisfy both conditions: a short or
-    // unrelated (standard/vendor) control request must never be read as an HciCommandHdr.
-    const bool isHciClassRequest = (request.bmRequestType & 0x60) == 0x20;
+    // HCI commands arrive as Host-to-Device (OUT) USB class device requests with a data stage
+    // of at least one HCI command header (request.wLength >= sizeof(HciCommandHdr)).
+    // Note: `length` is IOUSBHostDevice::deviceRequest's `bytesTransferred` out-parameter (0 at entry).
+    const bool isHciClassRequest = (request.bmRequestType & 0xE0) == 0x20;
+    const uint16_t reqLen = USBToHost16(request.wLength);
 
-    if (isHciClassRequest && data == nullptr) {
+    if (isHciClassRequest && data == nullptr && reqLen >= sizeof(HciCommandHdr)) {
         uint32_t readLen = 0;
         if (descriptor != nullptr &&
             (getKernelVersion() < KernelVersion::Sequoia || !descriptor->prepare(kIODirectionOut))) {
             if (descriptor->getLength() > 0) {
-                readLen = (uint32_t)min(descriptor->getLength(), (IOByteCount)MAX_HCI_BUF_LEN);
+                readLen = (uint32_t)min(min(descriptor->getLength(), (IOByteCount)reqLen), (IOByteCount)MAX_HCI_BUF_LEN);
                 descriptor->readBytes(0, hciBuf, readLen);
             }
             if (getKernelVersion() >= KernelVersion::Sequoia) {
                 descriptor->complete(kIODirectionOut);
             }
         }
-        // `length` is an out parameter on this path and is still 0 when the hook runs
-        // (measured: every HCI class request arrived with length=0 and readLen=9..10).
-        // Gate on the descriptor-backed readLen instead; otherwise LE Create Connection
-        // and LE Read Remote Features are never parsed, the LE gate never arms, and no
-        // LE Data Length Change is injected.  hciBuf is zero-initialised, so a short
-        // read can never leave a plausible opcode behind.
         if (readLen >= sizeof(HciCommandHdr))
             hdr = (HciCommandHdr *)hciBuf;
 
@@ -401,7 +396,7 @@ IOReturn CRealtekBTPatcher::newHostDeviceRequest(void *that, IOService *provider
                 _randomAddressInit = true;
             }
         }
-    } else if (isHciClassRequest && data != nullptr && length >= sizeof(HciCommandHdr)) {
+    } else if (isHciClassRequest && data != nullptr && reqLen >= sizeof(HciCommandHdr)) {
         hdr = (HciCommandHdr *)data;
     }
 

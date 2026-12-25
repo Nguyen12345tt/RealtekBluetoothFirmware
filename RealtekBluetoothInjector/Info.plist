@@ -13,30 +13,11 @@
 	<key>CFBundlePackageType</key>
 	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
 	<key>CFBundleShortVersionString</key>
-	<string>$(MODULE_VERSION)</string>
+	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
-	<string>$(MODULE_VERSION)</string>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>IOKitPersonalities</key>
 	<dict>
-		<key>Realtek_Generic_HCI</key>
-		<dict>
-			<key>CFBundleIdentifier</key>
-			<string>com.apple.iokit.BroadcomBluetoothHostControllerUSBTransport</string>
-			<key>IOClass</key>
-			<string>BroadcomBluetoothHostControllerUSBTransport</string>
-			<key>IOProbeScore</key>
-			<integer>3000</integer>
-			<key>IOProviderClass</key>
-			<string>IOUSBHostDevice</string>
-			<key>bDeviceClass</key>
-			<integer>224</integer>
-			<key>bDeviceProtocol</key>
-			<integer>1</integer>
-			<key>bDeviceSubClass</key>
-			<integer>1</integer>
-			<key>idVendor</key>
-			<integer>3034</integer>
-		</dict>
 		<key>Realtek_0489_e085</key>
 		<dict>
 			<key>CFBundleIdentifier</key>
@@ -1761,6 +1742,25 @@
 			<integer>58897</integer>
 			<key>idVendor</key>
 			<integer>29586</integer>
+		</dict>
+		<key>Realtek_Generic_HCI</key>
+		<dict>
+			<key>CFBundleIdentifier</key>
+			<string>com.apple.iokit.BroadcomBluetoothHostControllerUSBTransport</string>
+			<key>IOClass</key>
+			<string>BroadcomBluetoothHostControllerUSBTransport</string>
+			<key>IOProbeScore</key>
+			<integer>3000</integer>
+			<key>IOProviderClass</key>
+			<string>IOUSBHostDevice</string>
+			<key>bDeviceClass</key>
+			<integer>224</integer>
+			<key>bDeviceProtocol</key>
+			<integer>1</integer>
+			<key>bDeviceSubClass</key>
+			<integer>1</integer>
+			<key>idVendor</key>
+			<integer>3034</integer>
 		</dict>
 	</dict>
 	<key>NSHumanReadableCopyright</key>
