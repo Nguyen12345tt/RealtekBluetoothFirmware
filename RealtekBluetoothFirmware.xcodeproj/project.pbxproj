@@ -553,7 +553,7 @@
 		70000005237C20FF000CB269 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 1.0.1;
+				CURRENT_PROJECT_VERSION = "$(MODULE_VERSION)";
 				INFOPLIST_FILE = RealtekBluetoothFirmware/Info.plist;
 				KERNEL_EXTENSION_HEADER_SEARCH_PATHS = "$(PROJECT_DIR)/MacKernelSDK/Headers";
 				KERNEL_FRAMEWORK_HEADERS = "$(PROJECT_DIR)/MacKernelSDK/Headers";
@@ -561,7 +561,7 @@
 					"$(inherited)",
 					"$(PROJECT_DIR)/MacKernelSDK/Library/x86_64",
 				);
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = "$(MODULE_VERSION)";
 				MODULE_NAME = com.realtek.RealtekBluetoothFirmware;
 				MODULE_VERSION = "$(MODULE_VERSION)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.realtek.RealtekBluetoothFirmware;
@@ -572,7 +572,7 @@
 		70000006237C20FF000CB269 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 1.0.1;
+				CURRENT_PROJECT_VERSION = "$(MODULE_VERSION)";
 				INFOPLIST_FILE = RealtekBluetoothFirmware/Info.plist;
 				KERNEL_EXTENSION_HEADER_SEARCH_PATHS = "$(PROJECT_DIR)/MacKernelSDK/Headers";
 				KERNEL_FRAMEWORK_HEADERS = "$(PROJECT_DIR)/MacKernelSDK/Headers";
@@ -580,7 +580,7 @@
 					"$(inherited)",
 					"$(PROJECT_DIR)/MacKernelSDK/Library/x86_64",
 				);
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = "$(MODULE_VERSION)";
 				MODULE_NAME = com.realtek.RealtekBluetoothFirmware;
 				MODULE_VERSION = "$(MODULE_VERSION)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.realtek.RealtekBluetoothFirmware;
@@ -592,9 +592,9 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGNING_ALLOWED = NO;
-				CURRENT_PROJECT_VERSION = 1.0.1;
+				CURRENT_PROJECT_VERSION = "$(MODULE_VERSION)";
 				INFOPLIST_FILE = RealtekBluetoothInjector/Info.plist;
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = "$(MODULE_VERSION)";
 				MODULE_NAME = com.realtek.RealtekBluetoothInjector;
 				MODULE_VERSION = "$(MODULE_VERSION)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.realtek.RealtekBluetoothInjector;
@@ -606,9 +606,9 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGNING_ALLOWED = NO;
-				CURRENT_PROJECT_VERSION = 1.0.1;
+				CURRENT_PROJECT_VERSION = "$(MODULE_VERSION)";
 				INFOPLIST_FILE = RealtekBluetoothInjector/Info.plist;
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = "$(MODULE_VERSION)";
 				MODULE_NAME = com.realtek.RealtekBluetoothInjector;
 				MODULE_VERSION = "$(MODULE_VERSION)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.realtek.RealtekBluetoothInjector;
@@ -619,7 +619,7 @@
 		700000092798ED5100EDBD8E /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 1.0.1;
+				CURRENT_PROJECT_VERSION = "$(MODULE_VERSION)";
 				GCC_PREPROCESSOR_DEFINITIONS = (
 					"$(inherited)",
 					"MODULE_VERSION=$(MODULE_VERSION)",
@@ -630,7 +630,7 @@
 				KERNEL_EXTENSION_HEADER_SEARCH_PATHS = "$(PROJECT_DIR)/MacKernelSDK/Headers";
 				KERNEL_FRAMEWORK_HEADERS = "$(PROJECT_DIR)/MacKernelSDK/Headers";
 				LIBRARY_SEARCH_PATHS = "$(PROJECT_DIR)/MacKernelSDK/Library/x86_64";
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = "$(MODULE_VERSION)";
 				MODULE_NAME = com.realtek.RealtekBTPatcher;
 				MODULE_START = RealtekBTPatcher_kern_start;
 				MODULE_STOP = RealtekBTPatcher_kern_stop;
@@ -643,7 +643,7 @@
 		7000000A2798ED5100EDBD8E /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 1.0.1;
+				CURRENT_PROJECT_VERSION = "$(MODULE_VERSION)";
 				GCC_PREPROCESSOR_DEFINITIONS = (
 					"MODULE_VERSION=$(MODULE_VERSION)",
 					"PRODUCT_NAME=$(PRODUCT_NAME)",
@@ -653,7 +653,7 @@
 				KERNEL_EXTENSION_HEADER_SEARCH_PATHS = "$(PROJECT_DIR)/MacKernelSDK/Headers";
 				KERNEL_FRAMEWORK_HEADERS = "$(PROJECT_DIR)/MacKernelSDK/Headers";
 				LIBRARY_SEARCH_PATHS = "$(PROJECT_DIR)/MacKernelSDK/Library/x86_64";
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = "$(MODULE_VERSION)";
 				MODULE_NAME = com.realtek.RealtekBTPatcher;
 				MODULE_START = RealtekBTPatcher_kern_start;
 				MODULE_STOP = RealtekBTPatcher_kern_stop;
