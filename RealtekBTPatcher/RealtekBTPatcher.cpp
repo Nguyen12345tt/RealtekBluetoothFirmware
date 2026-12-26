@@ -512,6 +512,17 @@ static void rewriteHciEvent(IOMemoryDescriptor *dataBuffer, uint32_t &bytesTrans
             resetLeGate("LE Connection Complete");
         }
 
+        if (hdrComplete && hdr->evt == 0x0E && hdr->len >= 12 &&
+            hdr->data[1] == 0x03 && hdr->data[2] == 0x20 && hdr->data[3] == 0x00) {
+            // Clear LE 2M PHY (byte 1, bit 0) in LE Read Local Supported Features (0x2003)
+            // so bluetoothd does not stall in ready-state: wait-for-phy on rtl8761bu.
+            if (hdr->data[5] & 0x01) {
+                hdr->data[5] &= ~0x01;
+                dataBuffer->writeBytes(0, buffer, origLen);
+                DBGLOG(DRV_NAME, "cleared LE 2M PHY bit in 0x2003 local features");
+            }
+        }
+
         if (hdrComplete && hdr->evt == 0x0E && hdr->len >= 4 &&
             hdr->data[1] == (HCI_OP_LE_CREATE_CONNECTION_CANCEL & 0xFF) &&
             hdr->data[2] == (HCI_OP_LE_CREATE_CONNECTION_CANCEL >> 8) &&
