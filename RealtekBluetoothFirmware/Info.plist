@@ -581,6 +581,23 @@
 			<key>idVendor</key>
 			<integer>3034</integer>
 		</dict>
+		<key>RealtekBluetoothFirmware_0bda_a728</key>
+		<dict>
+			<key>CFBundleIdentifier</key>
+			<string>com.realtek.RealtekBluetoothFirmware</string>
+			<key>IOClass</key>
+			<string>RealtekBluetoothFirmware</string>
+			<key>IOMatchCategory</key>
+			<string>RealtekBluetoothFirmware</string>
+			<key>IOProbeScore</key>
+			<integer>4000</integer>
+			<key>IOProviderClass</key>
+			<string>IOUSBHostDevice</string>
+			<key>idProduct</key>
+			<integer>42792</integer>
+			<key>idVendor</key>
+			<integer>3034</integer>
+		</dict>
 		<key>RealtekBluetoothFirmware_0bda_8771</key>
 		<dict>
 			<key>CFBundleIdentifier</key>
