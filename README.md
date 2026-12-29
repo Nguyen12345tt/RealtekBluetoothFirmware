@@ -26,8 +26,9 @@ Key features:
 
 | Chipset | VID:PID | macOS Tested | Notes |
 | :--- | :--- | :--- | :--- |
-| **RTL8821CE** | `0BDA:B00A` | macOS 12 – 26 Tahoe | Verified BLE HID with `-rtbtlefix` |
+| **RTL8821CE** | `0BDA:B00A` | macOS 12 – 26 Tahoe | Verified Classic Audio & BLE HID (`-rtbtlefix`) |
 | **RTL8852AE** | `0BDA:385A` | macOS 26 Tahoe | Verified on AMD Ryzen alongside `AirPort_RTW89` |
+| **RTL8761BU** | `0BDA:A728` | macOS 26 Tahoe | Bluetooth 5.4 USB dongle; verified BLE HID with `-rtbtlefix` |
 
 *Using another Realtek Bluetooth controller? Feel free to open an [Issue](https://github.com/Nguyen12345tt/RealtekBluetoothFirmware/issues) with your `VID:PID` and `ioreg` output to report compatibility or request a new device ID.*
 
@@ -37,7 +38,8 @@ Key features:
    - Matches Realtek Bluetooth USB controllers, uploads the matching firmware and config payload over HCI (`0xFC20`), and hands the initialized device off to the macOS Bluetooth stack.
 2. **`RealtekBTPatcher.kext`** *(Recommended — requires `Lilu.kext`)*
    - Enables USB idle suspend (`rtbtidle=2000` ms by default) on the Bluetooth USB interface and IN pipes so laptop CPUs can enter deep package C-states when Bluetooth is idle.
-   - Injects `HCI_LE_Set_Random_Address` (`0x2005`) prior to `HCI_LE_Set_Scan_Parameters` (`0x200B`) on macOS 12+ when `Own_Address_Type` is random, with optional extended BLE event workarounds via `-rtbtlefix`.
+   - Arbitrates Classic BR/EDR `HCI_Inquiry` (`0x0401`) against `HCI_Create_Connection` (`0x0405`) / `HCI_Remote_Name_Request` (`0x0419`) and bounds `HCI_Write_Page_Timeout` (`0x0C18`) on macOS 12+ so connecting Bluetooth headphones/speakers while *System Settings → Bluetooth* is actively scanning does not fail with `Command Disallowed` (`STATUS 712`) or wedge pending ACL connections (`STATUS 711`).
+   - Injects `HCI_LE_Set_Random_Address` (`0x2005`) prior to `HCI_LE_Set_Scan_Parameters` (`0x200B`) on macOS 12+ when `Own_Address_Type` is random, with optional extended BLE HID workarounds via `-rtbtlefix`.
 3. **`RealtekBluetoothInjector.kext`** *(macOS 11 Big Sur and earlier ONLY)*
    - Codeless personality injector for `BroadcomBluetoothHostControllerUSBTransport` on macOS 11 and older.
    - **Do NOT enable on macOS 12 Monterey or newer.** On macOS 12+, use **`BlueToolFixup.kext`** from [BrcmPatchRAM](https://github.com/acidanthera/BrcmPatchRAM) instead.
@@ -78,7 +80,8 @@ Key features:
 | `-rtbtcompatdbg` | Enable debug logging in `RealtekBTPatcher.kext` |
 | `-rtbtcompatbeta` | Enable `RealtekBTPatcher.kext` on unsupported/beta macOS versions |
 | `rtbtidle=<ms>` | Set USB idle suspend timeout in milliseconds (default: `2000`, `0` to disable) |
-| `-rtbtlefix` | Enable BLE HID workarounds on macOS 12+ (Monterey – Tahoe): single-event LE Data Length Change injection and LE Create Connection Cancel completion repair |
+| `-rtbtclassicfixoff` | Disable Classic BR/EDR `HCI_Inquiry` vs `HCI_Create_Connection` arbitration in `RealtekBTPatcher.kext` |
+| `-rtbtlefix` | Enable BLE HID workarounds on macOS 12+ (Monterey – Tahoe): single-event LE Data Length Change injection, LE Create Connection Cancel completion repair, and LE 2M PHY local feature masking |
 
 See [docs/RTL8821CE-LE-HID-Tahoe.md](docs/RTL8821CE-LE-HID-Tahoe.md) for technical details on the single-event LE Data Length Change fix and cancel-complete repair (verified on `RTL8821CE` under macOS Tahoe).
 
@@ -107,9 +110,9 @@ ioreg -r -c IOUSBHostDevice -l | grep -E "RealtekFirmwareLoaded|fw_name|hw_info|
 1. Clone the repository and fetch [MacKernelSDK](https://github.com/acidanthera/MacKernelSDK):
 
    ```bash
-   git clone [https://github.com/Nguyen12345tt/RealtekBluetoothFirmware.git](https://github.com/Nguyen12345tt/RealtekBluetoothFirmware.git)
+   git clone https://github.com/Nguyen12345tt/RealtekBluetoothFirmware.git
    cd RealtekBluetoothFirmware
-   git clone --depth=1 [https://github.com/acidanthera/MacKernelSDK.git](https://github.com/acidanthera/MacKernelSDK.git)
+   git clone --depth=1 https://github.com/acidanthera/MacKernelSDK.git
    ```
 
 2. Place a debug build of `Lilu.kext` (containing `Contents/Resources/Headers` and `Library/plugin_start.cpp`) in the project root directory to build `RealtekBTPatcher`.
@@ -130,6 +133,7 @@ ioreg -r -c IOUSBHostDevice -l | grep -E "RealtekFirmwareLoaded|fw_name|hw_info|
 
 - **Nguyen12345tt** — Author and maintainer of `RealtekBluetoothFirmware`.
 - [Emilelu](https://github.com/Emilelu) — macOS Tahoe `IOUSBHostIOSource` routing, single-event LE Data Length Change BLE HID fix, and LE Create Connection Cancel completion repair (`-rtbtlefix`).
+- [gajjartejas](https://github.com/gajjartejas) — `RTL8761BU` (`0BDA:A728`) support and `LE 2M PHY` feature mask fix for Bluetooth 5.x BLE HID pairing on macOS Tahoe (`-rtbtlefix`).
 - [OpenIntelWireless / IntelBluetoothFirmware](https://github.com/OpenIntelWireless/IntelBluetoothFirmware) (`zxystd`, `qcwap`) & [lshbluesky/IntelBluetoothFirmware](https://github.com/lshbluesky/IntelBluetoothFirmware) (`lshbluesky`) — Original macOS USB/HCI firmware loader & patcher kext architecture on which this project is modeled.
 - [Linux Kernel](https://github.com/torvalds/linux) (`drivers/bluetooth/btrtl.c`, `btusb.c`) & `linux-firmware` — Realtek Bluetooth protocol implementation and official `rtl_bt` firmware binaries.
 - [Acidanthera](https://github.com/acidanthera) — `Lilu`, `BrcmPatchRAM` (`BlueToolFixup`), and `MacKernelSDK`.

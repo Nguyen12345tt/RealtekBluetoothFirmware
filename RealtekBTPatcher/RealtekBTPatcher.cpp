@@ -82,7 +82,10 @@ static KernelPatcher::KextInfo RealtekBTPatcher_IOUsbHostInfo {
 static uint32_t idleTimeoutMs = 2000;
 // Optional BLE workarounds on Monterey+ / Tahoe (enable with -rtbtlefix)
 static bool enableBleFix = false;
+// Classic BR/EDR Inquiry vs Create Connection arbitration on Monterey+ / Tahoe (disable with -rtbtclassicfixoff)
+static bool enableClassicFix = true;
 static IOSimpleLock *g_bundledOwnerLock = nullptr;
+static IOSimpleLock *g_classicArbiterLock = nullptr;
 
 void *CRealtekBTPatcher::_hookPipeInstance = nullptr;
 bool CRealtekBTPatcher::_iosSourceCompletionRouted = false;
@@ -103,8 +106,11 @@ bool CRealtekBTPatcher::init()
     callbackRTBTPatcher = this;
     if (g_bundledOwnerLock == nullptr)
         g_bundledOwnerLock = IOSimpleLockAlloc();
+    if (g_classicArbiterLock == nullptr)
+        g_classicArbiterLock = IOSimpleLockAlloc();
     PE_parse_boot_argn("rtbtidle", &idleTimeoutMs, sizeof(idleTimeoutMs));
     enableBleFix = checkKernelArgument("-rtbtlefix");
+    enableClassicFix = !checkKernelArgument("-rtbtclassicfixoff");
 
     if (getKernelVersion() < KernelVersion::Monterey) {
         lilu.onKextLoadForce(&RealtekBTPatcher_IOBluetoothInfo, 1,
@@ -122,12 +128,35 @@ bool CRealtekBTPatcher::init()
     return true;
 }
 
+static IOBufferMemoryDescriptor *writeHCIDescriptor = nullptr;
+static IOBufferMemoryDescriptor *g_inquiryCancelDesc = nullptr;
+static IOBufferMemoryDescriptor *g_readPageTimeoutDesc = nullptr;
+static IOBufferMemoryDescriptor *g_clampedPageTimeoutDesc = nullptr;
+
+static void releasePreparedDescriptor(IOBufferMemoryDescriptor *&desc)
+{
+    if (desc != nullptr) {
+        desc->complete(kIODirectionInOut);
+        OSSafeReleaseNULL(desc);
+    }
+}
+
 void CRealtekBTPatcher::free()
 {
     DBGLOG(DRV_NAME, "%s", __PRETTY_FUNCTION__);
+    releasePreparedDescriptor(g_inquiryCancelDesc);
+    releasePreparedDescriptor(g_readPageTimeoutDesc);
+    releasePreparedDescriptor(g_clampedPageTimeoutDesc);
+    if (writeHCIDescriptor != nullptr) {
+        OSSafeReleaseNULL(writeHCIDescriptor);
+    }
     if (g_bundledOwnerLock != nullptr) {
         IOSimpleLockFree(g_bundledOwnerLock);
         g_bundledOwnerLock = nullptr;
+    }
+    if (g_classicArbiterLock != nullptr) {
+        IOSimpleLockFree(g_classicArbiterLock);
+        g_classicArbiterLock = nullptr;
     }
 }
 
@@ -148,7 +177,8 @@ void CRealtekBTPatcher::processKext(KernelPatcher &patcher, size_t index, mach_v
         }
     } else {
         if (RealtekBTPatcher_IOUsbHostInfo.loadIndex == index) {
-            if (idleTimeoutMs || enableBleFix) {
+            const bool hookInterruptPipe = enableBleFix || enableClassicFix;
+            if (idleTimeoutMs || hookInterruptPipe) {
                 KernelPatcher::RouteRequest copyPipeRequest {
                     "__ZN18IOUSBHostInterface8copyPipeEh",
                     newCopyPipe,
@@ -170,7 +200,7 @@ void CRealtekBTPatcher::processKext(KernelPatcher &patcher, size_t index, mach_v
                 patcher.clearError();
             }
 
-            if (enableBleFix) {
+            if (hookInterruptPipe) {
                 KernelPatcher::RouteRequest asyncIORequest {
                     "__ZN13IOUSBHostPipe2ioEP18IOMemoryDescriptorjP19IOUSBHostCompletionj",
                     newAsyncIO,
@@ -241,16 +271,35 @@ void CRealtekBTPatcher::processKext(KernelPatcher &patcher, size_t index, mach_v
     }
 }
 
-#define HCI_OP_LE_START_ENCRYPTION      0x2019
-#define MAX_HCI_BUF_LEN                 255
+#define HCI_OP_INQUIRY                  0x0401
+#define HCI_OP_INQUIRY_CANCEL           0x0402
+#define HCI_OP_EXIT_PERIODIC_INQUIRY    0x0404
+#define HCI_OP_CREATE_CONNECTION        0x0405
+#define HCI_OP_CREATE_CONNECTION_CANCEL 0x0408
+#define HCI_OP_REMOTE_NAME_REQ          0x0419
+#define HCI_OP_REMOTE_NAME_REQ_CANCEL   0x041A
 #define HCI_OP_RESET                    0x0c03
+#define HCI_OP_READ_PAGE_TIMEOUT        0x0c17
+#define HCI_OP_WRITE_PAGE_TIMEOUT       0x0c18
 #define HCI_OP_LE_SET_SCAN_PARAM        0x200B
-#define HCI_OP_LE_READ_REMOTE_FEATURES  0x2016
 #define HCI_OP_LE_CREATE_CONNECTION     0x200D
 #define HCI_OP_LE_CREATE_CONNECTION_CANCEL 0x200E
+#define HCI_OP_LE_READ_REMOTE_FEATURES  0x2016
+#define HCI_OP_LE_START_ENCRYPTION      0x2019
+#define MAX_HCI_BUF_LEN                 255
+#define HCI_EVT_INQUIRY_COMPLETE        0x01
+#define HCI_EVT_CONNECTION_COMPLETE     0x03
+#define HCI_EVT_REMOTE_NAME_REQ_COMPLETE 0x07
+#define HCI_EVT_CMD_COMPLETE            0x0E
+#define HCI_EVT_CMD_STATUS              0x0F
 #define HCI_EVT_LE_META                 0x3E
 #define HCI_EVT_LE_META_CONNECTION_COMPLETE 0x01
 #define HCI_EVT_LE_META_READ_REMOTE_FEATURES_COMPLETE 0x04
+
+// Maximum Classic BR/EDR Page_Timeout slots allowed (0x2800 * 0.625 ms = 6400 ms) so an
+// unanswered page finishes cleanly well inside bluetoothd's 30 s / 45 s watchdogs.
+#define RTBT_MAX_PAGE_TIMEOUT_SLOTS     0x2800U
+#define RTBT_DEFAULT_PAGE_TIMEOUT_MS    5120U
 
 IOReturn CRealtekBTPatcher::newFindQueueRequest(void *that, unsigned short arg1, void *addr, unsigned short arg2, bool arg3, void **hciRequestPtr)
 {
@@ -262,10 +311,77 @@ IOReturn CRealtekBTPatcher::newFindQueueRequest(void *that, unsigned short arg1,
 }
 
 static StandardUSB::DeviceRequest randomAddressRequest;
+static StandardUSB::DeviceRequest g_inquiryCancelReq;
+static StandardUSB::DeviceRequest g_readPageTimeoutReq;
+static StandardUSB::DeviceRequest g_clampedPageTimeoutReq;
+static unsigned int g_subTransferredSink = 0;
+
 static const uint8_t randomAddressHci[9] = { 0x05, 0x20, 0x06, 0x94, 0x50, 0x64, 0xD0, 0x78, 0x6B };
-static IOBufferMemoryDescriptor *writeHCIDescriptor = nullptr;
+static const uint8_t inquiryCancelHci[3] = { 0x02, 0x04, 0x00 };
+static const uint8_t readPageTimeoutHci[3] = { 0x17, 0x0C, 0x00 };
+static const uint8_t clampedPageTimeoutHci[5] = {
+    0x18, 0x0C, 0x02,
+    (uint8_t)(RTBT_MAX_PAGE_TIMEOUT_SLOTS & 0xFF),
+    (uint8_t)((RTBT_MAX_PAGE_TIMEOUT_SLOTS >> 8) & 0xFF)
+};
+static const uint8_t fakeInquiryCompleteEvent[3] = { HCI_EVT_INQUIRY_COMPLETE, 0x01, 0x00 };
+static const uint8_t fakeInquiryBusyStatusEvent[6] = {
+    HCI_EVT_CMD_STATUS, 0x04, 0x0C, 0x01,
+    (uint8_t)(HCI_OP_INQUIRY & 0xFF),
+    (uint8_t)((HCI_OP_INQUIRY >> 8) & 0xFF)
+};
+
 static int remoteReadSCount = 0;
 static int g_leMetaStage = 0;
+
+// Classic BR/EDR Inquiry (0x0401) vs Create Connection (0x0405) / Remote Name Request (0x0419)
+// arbitration state (protected by g_classicArbiterLock):
+//  1) Realtek controllers reject 0x0405 with 0x0C (Command Disallowed / STATUS 712) if 0x0401
+//     is currently running; macOS does not cancel Inquiry before connecting when Bluetooth
+//     Settings is open, so we inject 0x0402 (Inquiry Cancel) first and convert its 0x0E into
+//     0x01 (Inquiry Complete).
+//  2) Conversely, if macOS starts a new 0x0401 rescan ~250 ms after 0x0405 begins paging,
+//     Realtek baseband firmware stalls the pending 0x0405 (45 s STATUS 621 timeout) and wedges
+//     the peer BD_ADDR in 0x0B (CONNECTION_ALREADY_EXISTS / STATUS 711).  While Classic paging
+//     is in flight, we substitute 0x0C17 (Read Page Timeout) and rewrite its 0x0E into a clean
+//     0x0F (Command Status = 0x0C Command Disallowed) for 0x0401 so the controller is undisturbed.
+static bool g_inquiryActive = false;
+static uint64_t g_inquiryDeadlineMs = 0;
+static bool g_classicConnectPending = false;
+static uint64_t g_classicConnectDeadlineMs = 0;
+static uint32_t g_injectedInquiryCancelPending = 0;
+static uint64_t g_injectedInquiryCancelDeadlineMs = 0;
+static uint32_t g_deferredInquiryRejectPending = 0;
+static uint64_t g_deferredInquiryRejectDeadlineMs = 0;
+static uint32_t g_pageTimeoutMs = RTBT_DEFAULT_PAGE_TIMEOUT_MS;
+
+static IOBufferMemoryDescriptor *getPreparedCmdDescriptor(IOBufferMemoryDescriptor *&slot, const void *bytes, size_t len)
+{
+    if (slot == nullptr) {
+        IOBufferMemoryDescriptor *desc = IOBufferMemoryDescriptor::withBytes(bytes, len, kIODirectionInOut);
+        if (desc != nullptr) {
+            if (desc->prepare(kIODirectionInOut) == kIOReturnSuccess) {
+                slot = desc;
+            } else {
+                desc->release();
+            }
+        }
+    }
+    return slot;
+}
+
+static void resetClassicArbiterLocked()
+{
+    g_inquiryActive = false;
+    g_inquiryDeadlineMs = 0;
+    g_classicConnectPending = false;
+    g_classicConnectDeadlineMs = 0;
+    g_injectedInquiryCancelPending = 0;
+    g_injectedInquiryCancelDeadlineMs = 0;
+    g_deferredInquiryRejectPending = 0;
+    g_deferredInquiryRejectDeadlineMs = 0;
+    g_pageTimeoutMs = RTBT_DEFAULT_PAGE_TIMEOUT_MS;
+}
 // A synthetic LE Connection Complete (status 0x02) was appended after a successful
 // LE Create Connection Cancel Command Complete.  A healthy controller also sends the
 // real LE Connection Complete (status 0x02) a few ms later; suppress that duplicate.
@@ -357,6 +473,7 @@ IOReturn CRealtekBTPatcher::newHostDeviceRequest(void *that, IOService *provider
     }
 
     HciCommandHdr *hdr = nullptr;
+    uint32_t availLen = 0;
     char hciBuf[MAX_HCI_BUF_LEN] = {0};
 
     // HCI commands arrive as Host-to-Device (OUT) USB class device requests with a data stage
@@ -377,13 +494,15 @@ IOReturn CRealtekBTPatcher::newHostDeviceRequest(void *that, IOService *provider
                 descriptor->complete(kIODirectionOut);
             }
         }
-        if (readLen >= sizeof(HciCommandHdr))
+        if (readLen >= sizeof(HciCommandHdr)) {
             hdr = (HciCommandHdr *)hciBuf;
+            availLen = readLen - (uint32_t)sizeof(HciCommandHdr);
+        }
 
-        if (hdr && hdr->opcode == HCI_OP_LE_SET_SCAN_PARAM && hdr->len >= 6 && hdr->data[5] == 0x1) {
+        if (hdr && hdr->opcode == HCI_OP_LE_SET_SCAN_PARAM && hdr->len >= 6 && availLen >= 6 && hdr->data[5] == 0x1) {
             if (!_randomAddressInit) {
                 randomAddressRequest = request;
-                randomAddressRequest.wLength = 9;
+                randomAddressRequest.wLength = HostToUSB16(9);
                 unsigned int randLen = 9;
                 if (writeHCIDescriptor == nullptr) {
                     writeHCIDescriptor = IOBufferMemoryDescriptor::withBytes(randomAddressHci, 9, kIODirectionInOut);
@@ -398,6 +517,7 @@ IOReturn CRealtekBTPatcher::newHostDeviceRequest(void *that, IOService *provider
         }
     } else if (isHciClassRequest && data != nullptr && reqLen >= sizeof(HciCommandHdr)) {
         hdr = (HciCommandHdr *)data;
+        availLen = (uint32_t)reqLen - (uint32_t)sizeof(HciCommandHdr);
     }
 
     if (hdr) {
@@ -416,6 +536,11 @@ IOReturn CRealtekBTPatcher::newHostDeviceRequest(void *that, IOService *provider
             _randomAddressInit = false;
             g_suppressDuplicateLeConnComplete = false;
             g_suppressDuplicateLeConnCompleteDeadlineMs = 0;
+            if (g_classicArbiterLock != nullptr) {
+                IOSimpleLockLock(g_classicArbiterLock);
+                resetClassicArbiterLocked();
+                IOSimpleLockUnlock(g_classicArbiterLock);
+            }
             resetLeGate("HCI Reset");
         }
 
@@ -425,6 +550,124 @@ IOReturn CRealtekBTPatcher::newHostDeviceRequest(void *that, IOService *provider
             // Change is appended to that same transfer, so do NOT resend 0x2016.
             remoteReadSCount = 1;
             g_leMetaStage = 0;
+        }
+
+        if (enableClassicFix && g_classicArbiterLock != nullptr && _hookPipeInstance != nullptr) {
+            const uint64_t now = rtbtNowMs();
+            if (hdr->opcode == HCI_OP_WRITE_PAGE_TIMEOUT && hdr->len >= 2 && availLen >= 2) {
+                uint16_t slots = (uint16_t)hdr->data[0] | ((uint16_t)hdr->data[1] << 8);
+                bool clampSlots = false;
+                if (slots > RTBT_MAX_PAGE_TIMEOUT_SLOTS) {
+                    slots = (uint16_t)RTBT_MAX_PAGE_TIMEOUT_SLOTS;
+                    clampSlots = true;
+                }
+                uint32_t timeoutMs = ((uint32_t)slots * 5U) / 8U;
+                if (timeoutMs < 1000U)
+                    timeoutMs = 1000U;
+                IOSimpleLockLock(g_classicArbiterLock);
+                g_pageTimeoutMs = timeoutMs;
+                IOSimpleLockUnlock(g_classicArbiterLock);
+
+                if (clampSlots) {
+                    IOBufferMemoryDescriptor *clampDesc = getPreparedCmdDescriptor(
+                        g_clampedPageTimeoutDesc, clampedPageTimeoutHci, sizeof(clampedPageTimeoutHci));
+                    if (clampDesc != nullptr) {
+                        g_clampedPageTimeoutReq = request;
+                        g_clampedPageTimeoutReq.wLength = HostToUSB16(sizeof(clampedPageTimeoutHci));
+                        g_subTransferredSink = 0;
+                        DBGLOG(DRV_NAME, "clamped HCI_Write_Page_Timeout to %u slots (%u ms)", slots, timeoutMs);
+                        IOReturn clampRet = FunctionCast(newHostDeviceRequest, callbackRTBTPatcher->oldHostDeviceRequest)(
+                            that, provider, g_clampedPageTimeoutReq, nullptr, clampDesc, g_subTransferredSink, completion, timeout);
+                        if (clampRet == kIOReturnSuccess && completion == nullptr)
+                            length = reqLen;
+                        return clampRet;
+                    }
+                }
+            } else if (hdr->opcode == HCI_OP_INQUIRY) {
+                bool deferInquiry = false;
+                IOSimpleLockLock(g_classicArbiterLock);
+                if (g_classicConnectPending && now <= g_classicConnectDeadlineMs) {
+                    deferInquiry = true;
+                    g_deferredInquiryRejectPending++;
+                    g_deferredInquiryRejectDeadlineMs = now + 1000ULL;
+                } else {
+                    g_classicConnectPending = false;
+                    uint32_t units = (hdr->len >= 4 && availLen >= 4 && hdr->data[3] > 0) ? (uint32_t)hdr->data[3] : 8U;
+                    g_inquiryActive = true;
+                    g_inquiryDeadlineMs = now + (uint64_t)units * 1280ULL + 500ULL;
+                }
+                IOSimpleLockUnlock(g_classicArbiterLock);
+
+                if (deferInquiry) {
+                    IOBufferMemoryDescriptor *subDesc = getPreparedCmdDescriptor(
+                        g_readPageTimeoutDesc, readPageTimeoutHci, sizeof(readPageTimeoutHci));
+                    if (subDesc != nullptr) {
+                        g_readPageTimeoutReq = request;
+                        g_readPageTimeoutReq.wLength = HostToUSB16(sizeof(readPageTimeoutHci));
+                        g_subTransferredSink = 0;
+                        DBGLOG(DRV_NAME, "shielding active Classic paging from concurrent HCI_Inquiry");
+                        IOReturn subRet = FunctionCast(newHostDeviceRequest, callbackRTBTPatcher->oldHostDeviceRequest)(
+                            that, provider, g_readPageTimeoutReq, nullptr, subDesc, g_subTransferredSink, completion, timeout);
+                        if (subRet != kIOReturnSuccess) {
+                            IOSimpleLockLock(g_classicArbiterLock);
+                            if (g_deferredInquiryRejectPending > 0)
+                                g_deferredInquiryRejectPending--;
+                            IOSimpleLockUnlock(g_classicArbiterLock);
+                        } else if (completion == nullptr) {
+                            length = reqLen;
+                        }
+                        return subRet;
+                    }
+                    IOSimpleLockLock(g_classicArbiterLock);
+                    if (g_deferredInquiryRejectPending > 0)
+                        g_deferredInquiryRejectPending--;
+                    IOSimpleLockUnlock(g_classicArbiterLock);
+                }
+            } else if (hdr->opcode == HCI_OP_INQUIRY_CANCEL || hdr->opcode == HCI_OP_EXIT_PERIODIC_INQUIRY) {
+                IOSimpleLockLock(g_classicArbiterLock);
+                g_inquiryActive = false;
+                g_inquiryDeadlineMs = 0;
+                IOSimpleLockUnlock(g_classicArbiterLock);
+            } else if (hdr->opcode == HCI_OP_CREATE_CONNECTION || hdr->opcode == HCI_OP_REMOTE_NAME_REQ) {
+                bool needInquiryCancel = false;
+                IOSimpleLockLock(g_classicArbiterLock);
+                if (g_inquiryActive && now <= g_inquiryDeadlineMs) {
+                    needInquiryCancel = true;
+                    g_inquiryActive = false;
+                    g_inquiryDeadlineMs = 0;
+                    g_injectedInquiryCancelPending++;
+                    g_injectedInquiryCancelDeadlineMs = now + 1000ULL;
+                } else {
+                    g_inquiryActive = false;
+                }
+                g_classicConnectPending = true;
+                g_classicConnectDeadlineMs = now + (uint64_t)g_pageTimeoutMs + 1500ULL;
+                IOSimpleLockUnlock(g_classicArbiterLock);
+
+                if (needInquiryCancel) {
+                    IOBufferMemoryDescriptor *cancelDesc = getPreparedCmdDescriptor(
+                        g_inquiryCancelDesc, inquiryCancelHci, sizeof(inquiryCancelHci));
+                    if (cancelDesc != nullptr) {
+                        g_inquiryCancelReq = request;
+                        g_inquiryCancelReq.wLength = HostToUSB16(sizeof(inquiryCancelHci));
+                        unsigned int cancelLen = (unsigned int)sizeof(inquiryCancelHci);
+                        DBGLOG(DRV_NAME, "injecting HCI_Inquiry_Cancel prior to Classic paging opcode 0x%04x", hdr->opcode);
+                        IOReturn cancelRet = FunctionCast(newHostDeviceRequest, callbackRTBTPatcher->oldHostDeviceRequest)(
+                            that, provider, g_inquiryCancelReq, nullptr, cancelDesc, cancelLen, nullptr, timeout);
+                        if (cancelRet != kIOReturnSuccess) {
+                            IOSimpleLockLock(g_classicArbiterLock);
+                            if (g_injectedInquiryCancelPending > 0)
+                                g_injectedInquiryCancelPending--;
+                            IOSimpleLockUnlock(g_classicArbiterLock);
+                        }
+                    } else {
+                        IOSimpleLockLock(g_classicArbiterLock);
+                        if (g_injectedInquiryCancelPending > 0)
+                            g_injectedInquiryCancelPending--;
+                        IOSimpleLockUnlock(g_classicArbiterLock);
+                    }
+                }
+            }
         }
     }
 
@@ -487,7 +730,97 @@ static void rewriteHciEvent(IOMemoryDescriptor *dataBuffer, uint32_t &bytesTrans
 
         if (hdrComplete && hdr->evt == HCI_EVT_DISCONNECTION_COMPLETE)
             resetLeGate("HCI Disconnection Complete");
-        if (hdrComplete && hdr->evt == HCI_EVT_LE_META && hdr->len >= 2 &&
+
+        if (enableClassicFix && g_classicArbiterLock != nullptr && hdrComplete) {
+            const uint64_t now = rtbtNowMs();
+            if (hdr->evt == HCI_EVT_INQUIRY_COMPLETE) {
+                IOSimpleLockLock(g_classicArbiterLock);
+                g_inquiryActive = false;
+                g_inquiryDeadlineMs = 0;
+                IOSimpleLockUnlock(g_classicArbiterLock);
+            } else if (hdr->evt == HCI_EVT_CONNECTION_COMPLETE ||
+                       hdr->evt == HCI_EVT_REMOTE_NAME_REQ_COMPLETE) {
+                IOSimpleLockLock(g_classicArbiterLock);
+                g_classicConnectPending = false;
+                g_classicConnectDeadlineMs = 0;
+                IOSimpleLockUnlock(g_classicArbiterLock);
+            } else if (hdr->evt == HCI_EVT_CMD_STATUS && hdr->len >= 4) {
+                const uint8_t cmdStatus = hdr->data[0];
+                const uint16_t statusOp = (uint16_t)hdr->data[2] | ((uint16_t)hdr->data[3] << 8);
+                if (cmdStatus != 0x00) {
+                    IOSimpleLockLock(g_classicArbiterLock);
+                    if (statusOp == HCI_OP_INQUIRY) {
+                        g_inquiryActive = false;
+                        g_inquiryDeadlineMs = 0;
+                    } else if (statusOp == HCI_OP_CREATE_CONNECTION || statusOp == HCI_OP_REMOTE_NAME_REQ) {
+                        g_classicConnectPending = false;
+                        g_classicConnectDeadlineMs = 0;
+                    }
+                    IOSimpleLockUnlock(g_classicArbiterLock);
+                }
+            } else if (hdr->evt == HCI_EVT_CMD_COMPLETE && hdr->len >= 4) {
+                const uint16_t cmdOp = (uint16_t)hdr->data[1] | ((uint16_t)hdr->data[2] << 8);
+                if (cmdOp == HCI_OP_CREATE_CONNECTION_CANCEL || cmdOp == HCI_OP_REMOTE_NAME_REQ_CANCEL) {
+                    IOSimpleLockLock(g_classicArbiterLock);
+                    g_classicConnectPending = false;
+                    g_classicConnectDeadlineMs = 0;
+                    IOSimpleLockUnlock(g_classicArbiterLock);
+                } else if (cmdOp == HCI_OP_INQUIRY_CANCEL) {
+                    bool handleInjectedCancel = false;
+                    IOSimpleLockLock(g_classicArbiterLock);
+                    if (g_injectedInquiryCancelPending > 0) {
+                        if (now <= g_injectedInquiryCancelDeadlineMs) {
+                            g_injectedInquiryCancelPending--;
+                            handleInjectedCancel = true;
+                        } else {
+                            g_injectedInquiryCancelPending = 0;
+                        }
+                    }
+                    IOSimpleLockUnlock(g_classicArbiterLock);
+
+                    if (handleInjectedCancel) {
+                        if (hdr->data[3] == 0x00 && origLen >= sizeof(fakeInquiryCompleteEvent)) {
+                            // Controller stopped an active Inquiry and will not emit Inquiry Complete;
+                            // synthesize Inquiry Complete (0x01) so bluetoothd finishes its scan cleanly.
+                            memcpy(buffer, fakeInquiryCompleteEvent, sizeof(fakeInquiryCompleteEvent));
+                            dataBuffer->writeBytes(0, buffer, sizeof(fakeInquiryCompleteEvent));
+                            bytesTransferred = (uint32_t)sizeof(fakeInquiryCompleteEvent);
+                        } else {
+                            // Inquiry had already completed naturally; drop our orphan 0x0402 response.
+                            bytesTransferred = 0;
+                        }
+                        if (getKernelVersion() >= KernelVersion::Sequoia)
+                            dataBuffer->complete(kIODirectionInOut);
+                        IOFree(buffer, allocLen);
+                        return;
+                    }
+                } else if (cmdOp == HCI_OP_READ_PAGE_TIMEOUT) {
+                    bool handleDeferredInquiry = false;
+                    IOSimpleLockLock(g_classicArbiterLock);
+                    if (g_deferredInquiryRejectPending > 0) {
+                        if (now <= g_deferredInquiryRejectDeadlineMs) {
+                            g_deferredInquiryRejectPending--;
+                            handleDeferredInquiry = true;
+                        } else {
+                            g_deferredInquiryRejectPending = 0;
+                        }
+                    }
+                    IOSimpleLockUnlock(g_classicArbiterLock);
+
+                    if (handleDeferredInquiry && origLen >= sizeof(fakeInquiryBusyStatusEvent)) {
+                        memcpy(buffer, fakeInquiryBusyStatusEvent, sizeof(fakeInquiryBusyStatusEvent));
+                        dataBuffer->writeBytes(0, buffer, sizeof(fakeInquiryBusyStatusEvent));
+                        bytesTransferred = (uint32_t)sizeof(fakeInquiryBusyStatusEvent);
+                        if (getKernelVersion() >= KernelVersion::Sequoia)
+                            dataBuffer->complete(kIODirectionInOut);
+                        IOFree(buffer, allocLen);
+                        return;
+                    }
+                }
+            }
+        }
+
+        if (enableBleFix && hdrComplete && hdr->evt == HCI_EVT_LE_META && hdr->len >= 2 &&
             hdr->data[0] == HCI_EVT_LE_META_CONNECTION_COMPLETE) {
             if (g_suppressDuplicateLeConnComplete) {
                 const uint64_t now = rtbtNowMs();
@@ -512,7 +845,7 @@ static void rewriteHciEvent(IOMemoryDescriptor *dataBuffer, uint32_t &bytesTrans
             resetLeGate("LE Connection Complete");
         }
 
-        if (hdrComplete && hdr->evt == 0x0E && hdr->len >= 12 &&
+        if (enableBleFix && hdrComplete && hdr->evt == 0x0E && hdr->len >= 12 &&
             hdr->data[1] == 0x03 && hdr->data[2] == 0x20 && hdr->data[3] == 0x00) {
             // Clear LE 2M PHY (byte 1, bit 0) in LE Read Local Supported Features (0x2003)
             // so bluetoothd does not stall in ready-state: wait-for-phy on rtl8761bu.
@@ -523,7 +856,7 @@ static void rewriteHciEvent(IOMemoryDescriptor *dataBuffer, uint32_t &bytesTrans
             }
         }
 
-        if (hdrComplete && hdr->evt == 0x0E && hdr->len >= 4 &&
+        if (enableBleFix && hdrComplete && hdr->evt == 0x0E && hdr->len >= 4 &&
             hdr->data[1] == (HCI_OP_LE_CREATE_CONNECTION_CANCEL & 0xFF) &&
             hdr->data[2] == (HCI_OP_LE_CREATE_CONNECTION_CANCEL >> 8) &&
             hdr->data[3] == 0x00) {
@@ -606,7 +939,7 @@ IOReturn CRealtekBTPatcher::newAsyncIO(void *that, IOMemoryDescriptor *dataBuffe
     // On Tahoe, IOUSBHostPipe::io tail-jumps into IOUSBHostIOSource::io, which is hooked below.
     // Wrapping here as well would wrap the same completion twice, so only do it when the
     // IOSource::io(Completion) route is absent.
-    if (enableBleFix && !_iosSourceCompletionRouted && isHookedIOSource(that) && completion) {
+    if ((enableBleFix || enableClassicFix) && !_iosSourceCompletionRouted && isHookedIOSource(that) && completion) {
         AsyncOwnerData *ownerData = new AsyncOwnerData;
         ownerData->action = completion->action;
         ownerData->bundledAction = nullptr;
@@ -625,7 +958,7 @@ IOReturn CRealtekBTPatcher::newAsyncIO(void *that, IOMemoryDescriptor *dataBuffe
 
 IOReturn CRealtekBTPatcher::newIOSourceIOCompletion(void *that, IOMemoryDescriptor *dataBuffer, uint32_t dataBufferLength, IOUSBHostCompletion *completion, uint32_t completionTimeoutMs)
 {
-    if (enableBleFix && isHookedIOSource(that) && completion) {
+    if ((enableBleFix || enableClassicFix) && isHookedIOSource(that) && completion) {
         AsyncOwnerData *ownerData = new AsyncOwnerData;
         ownerData->action = completion->action;
         ownerData->bundledAction = nullptr;
@@ -645,14 +978,14 @@ IOReturn CRealtekBTPatcher::newIOSourceIOCompletion(void *that, IOMemoryDescript
 IOReturn CRealtekBTPatcher::newIOSourceIORjj(void *that, IOMemoryDescriptor *dataBuffer, uint32_t dataBufferLength, uint32_t &bytesTransferred, uint32_t completionTimeoutMs)
 {
     IOReturn ret = FunctionCast(newIOSourceIORjj, callbackRTBTPatcher->oldIOSourceIORjj)(that, dataBuffer, dataBufferLength, bytesTransferred, completionTimeoutMs);
-    if (enableBleFix && ret == kIOReturnSuccess && isHookedIOSource(that))
+    if ((enableBleFix || enableClassicFix) && ret == kIOReturnSuccess && isHookedIOSource(that))
         rewriteHciEvent(dataBuffer, bytesTransferred);
     return ret;
 }
 
 IOReturn CRealtekBTPatcher::newIOSourceIOBundled(void *that, IOMemoryDescriptor *dataBuffer, uint32_t dataBufferLength, IOUSBHostBundledCompletion *completion, uint32_t completionTimeoutMs)
 {
-    if (enableBleFix && isHookedIOSource(that) && completion) {
+    if ((enableBleFix || enableClassicFix) && isHookedIOSource(that) && completion) {
         AsyncOwnerData *ownerData = acquireBundledOwner(completion);
         if (ownerData != nullptr) {
             IOUSBHostBundledCompletion wrappedCompletion = *completion;
@@ -714,7 +1047,7 @@ void CRealtekBTPatcher::enableIdlePolicy(IOService *service, void *pipe, uint8_t
         return;
     }
 
-    if (enableBleFix && ifDesc->bInterfaceNumber == 0 && (address & 0x80) != 0) {
+    if ((enableBleFix || enableClassicFix) && ifDesc->bInterfaceNumber == 0 && (address & 0x80) != 0) {
         const StandardUSB::ConfigurationDescriptor *cfgDesc = interface->getConfigurationDescriptor();
         if (cfgDesc) {
             const StandardUSB::EndpointDescriptor *epDesc = nullptr;
