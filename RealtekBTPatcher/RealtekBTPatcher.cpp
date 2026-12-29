@@ -19,6 +19,7 @@
 #include <mach/mach_time.h>
 
 #include "RealtekBTPatcher.hpp"
+#include "rtbtp_hci_rewrite.h"
 
 static CRealtekBTPatcher rtbtPatcher;
 static CRealtekBTPatcher *callbackRTBTPatcher = nullptr;
@@ -109,6 +110,7 @@ bool CRealtekBTPatcher::init()
     if (g_classicArbiterLock == nullptr)
         g_classicArbiterLock = IOSimpleLockAlloc();
     PE_parse_boot_argn("rtbtidle", &idleTimeoutMs, sizeof(idleTimeoutMs));
+    idleTimeoutMs = rtbtClampIdleMs(idleTimeoutMs);
     enableBleFix = checkKernelArgument("-rtbtlefix");
     enableClassicFix = !checkKernelArgument("-rtbtclassicfixoff");
 
@@ -294,6 +296,7 @@ void CRealtekBTPatcher::processKext(KernelPatcher &patcher, size_t index, mach_v
 #define HCI_EVT_CMD_STATUS              0x0F
 #define HCI_EVT_LE_META                 0x3E
 #define HCI_EVT_LE_META_CONNECTION_COMPLETE 0x01
+#define HCI_EVT_LE_META_ENHANCED_CONNECTION_COMPLETE 0x0A
 #define HCI_EVT_LE_META_READ_REMOTE_FEATURES_COMPLETE 0x04
 
 // Maximum Classic BR/EDR Page_Timeout slots allowed (0x2800 * 0.625 ms = 6400 ms) so an
@@ -316,7 +319,8 @@ static StandardUSB::DeviceRequest g_readPageTimeoutReq;
 static StandardUSB::DeviceRequest g_clampedPageTimeoutReq;
 static unsigned int g_subTransferredSink = 0;
 
-static const uint8_t randomAddressHci[9] = { 0x05, 0x20, 0x06, 0x94, 0x50, 0x64, 0xD0, 0x78, 0x6B };
+static_assert((RTBTP_STATIC_RANDOM_ADDR_MSB & 0xC0U) == 0xC0U, "Static Random Address MSBs must be 11b");
+static const uint8_t randomAddressHci[9] = { 0x05, 0x20, 0x06, 0x94, 0x50, 0x64, 0xD0, 0x78, RTBTP_STATIC_RANDOM_ADDR_MSB };
 static const uint8_t inquiryCancelHci[3] = { 0x02, 0x04, 0x00 };
 static const uint8_t readPageTimeoutHci[3] = { 0x17, 0x0C, 0x00 };
 static const uint8_t clampedPageTimeoutHci[5] = {
@@ -331,8 +335,8 @@ static const uint8_t fakeInquiryBusyStatusEvent[6] = {
     (uint8_t)((HCI_OP_INQUIRY >> 8) & 0xFF)
 };
 
-static int remoteReadSCount = 0;
-static int g_leMetaStage = 0;
+static int32_t remoteReadSCount = 0;
+static int32_t g_leMetaStage = 0;
 
 // Classic BR/EDR Inquiry (0x0401) vs Create Connection (0x0405) / Remote Name Request (0x0419)
 // arbitration state (protected by g_classicArbiterLock):
@@ -500,7 +504,7 @@ IOReturn CRealtekBTPatcher::newHostDeviceRequest(void *that, IOService *provider
         }
 
         if (hdr && hdr->opcode == HCI_OP_LE_SET_SCAN_PARAM && hdr->len >= 6 && availLen >= 6 && hdr->data[5] == 0x1) {
-            if (!_randomAddressInit) {
+            if (!__atomic_load_n(&_randomAddressInit, __ATOMIC_ACQUIRE)) {
                 randomAddressRequest = request;
                 randomAddressRequest.wLength = HostToUSB16(9);
                 unsigned int randLen = 9;
@@ -511,8 +515,8 @@ IOReturn CRealtekBTPatcher::newHostDeviceRequest(void *that, IOService *provider
                     writeHCIDescriptor->prepare(kIODirectionInOut);
                     FunctionCast(newHostDeviceRequest, callbackRTBTPatcher->oldHostDeviceRequest)(that, provider, randomAddressRequest, nullptr, writeHCIDescriptor, randLen, nullptr, timeout);
                     writeHCIDescriptor->complete(kIODirectionInOut);
+                    __atomic_store_n(&_randomAddressInit, true, __ATOMIC_RELEASE);
                 }
-                _randomAddressInit = true;
             }
         }
     } else if (isHciClassRequest && data != nullptr && reqLen >= sizeof(HciCommandHdr)) {
@@ -527,15 +531,17 @@ IOReturn CRealtekBTPatcher::newHostDeviceRequest(void *that, IOService *provider
             // LE Connection Complete(status 0x02) arrives.  Keep the suppression
             // flag alive across that immediate 0x200D; only drop it once the
             // short protection window has expired.
-            if (g_suppressDuplicateLeConnComplete && rtbtNowMs() > g_suppressDuplicateLeConnCompleteDeadlineMs)
-                g_suppressDuplicateLeConnComplete = false;
+            if (__atomic_load_n(&g_suppressDuplicateLeConnComplete, __ATOMIC_ACQUIRE) &&
+                rtbtNowMs() > __atomic_load_n(&g_suppressDuplicateLeConnCompleteDeadlineMs, __ATOMIC_ACQUIRE)) {
+                __atomic_store_n(&g_suppressDuplicateLeConnComplete, false, __ATOMIC_RELEASE);
+            }
             resetLeGate("LE Create Connection");
         } else if (hdr->opcode == HCI_OP_LE_CREATE_CONNECTION_CANCEL) {
             resetLeGate("LE Create Connection Cancel");
         } else if (hdr->opcode == HCI_OP_RESET) {
-            _randomAddressInit = false;
-            g_suppressDuplicateLeConnComplete = false;
-            g_suppressDuplicateLeConnCompleteDeadlineMs = 0;
+            __atomic_store_n(&_randomAddressInit, false, __ATOMIC_RELEASE);
+            __atomic_store_n(&g_suppressDuplicateLeConnComplete, false, __ATOMIC_RELEASE);
+            __atomic_store_n(&g_suppressDuplicateLeConnCompleteDeadlineMs, 0ULL, __ATOMIC_RELEASE);
             if (g_classicArbiterLock != nullptr) {
                 IOSimpleLockLock(g_classicArbiterLock);
                 resetClassicArbiterLocked();
@@ -548,11 +554,12 @@ IOReturn CRealtekBTPatcher::newHostDeviceRequest(void *that, IOService *provider
             // #514 single-event injection: arm the completion rewrite for the first real
             // LE Read Remote Features Complete (LE Meta 0x04). The fake LE Data Length
             // Change is appended to that same transfer, so do NOT resend 0x2016.
-            remoteReadSCount = 1;
-            g_leMetaStage = 0;
+            __atomic_store_n(&remoteReadSCount, 1, __ATOMIC_RELEASE);
+            __atomic_store_n(&g_leMetaStage, 0, __ATOMIC_RELEASE);
         }
 
-        if (enableClassicFix && g_classicArbiterLock != nullptr && _hookPipeInstance != nullptr) {
+        if (enableClassicFix && g_classicArbiterLock != nullptr &&
+            __atomic_load_n(&_hookPipeInstance, __ATOMIC_ACQUIRE) != nullptr) {
             const uint64_t now = rtbtNowMs();
             if (hdr->opcode == HCI_OP_WRITE_PAGE_TIMEOUT && hdr->len >= 2 && availLen >= 2) {
                 uint16_t slots = (uint16_t)hdr->data[0] | ((uint16_t)hdr->data[1] << 8);
@@ -678,27 +685,12 @@ IOReturn CRealtekBTPatcher::newHostDeviceRequest(void *that, IOService *provider
 
 static void resetLeGate(const char *why)
 {
-    if (remoteReadSCount != 0 || g_leMetaStage != 0)
+    int32_t rr = __atomic_exchange_n(&remoteReadSCount, 0, __ATOMIC_ACQ_REL);
+    int32_t stage = __atomic_exchange_n(&g_leMetaStage, 0, __ATOMIC_ACQ_REL);
+    if (rr != 0 || stage != 0)
         DBGLOG(DRV_NAME, "[gate] reset remoteReadSCount=%d g_leMetaStage=%d (%s)",
-               remoteReadSCount, g_leMetaStage, why ? why : "");
-    remoteReadSCount = 0;
-    g_leMetaStage = 0;
+               rr, stage, why ? why : "");
 }
-
-// #514: LE Data Length Change (LE Meta subevent 0x07, no status byte -> handle at [3][4]).
-// bluetoothd stalls at LE_READY_WAIT_FOR_LENGTH after PHY until it sees this. 27 octets / 328 us tx+rx.
-static const uint8_t fakeDataLengthChangeEvent[13] = { 0x3E, 0x0B, 0x07, 0x00, 0x00, 0x1B, 0x00, 0x48, 0x01, 0x1B, 0x00, 0x48, 0x01 };
-
-// macOS 26.7.3 LeConnectionManager::stackWillStop bug: after a successful LE Create Connection
-// Cancel the controller returns its Command Complete (status 0) and connectionCancelCb moves the
-// manager to Cancelled(3), but for a long-idle pending connection no LE Connection Complete
-// (status 0x02) follows.  Append the missing event to the same Command Complete transfer
-// (status 0x02 = Unknown Connection Identifier, handle 0).
-static const uint8_t fakeLeConnectionCompleteEvent[21] = {
-    0x3E, 0x13, 0x01, 0x02, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00
-};
 
 // Rewrites one HCI event transfer in place (single-event injection):
 //  - on the FIRST real LE Read Remote Features Complete (LE Meta 0x04, Status == Success)
@@ -706,7 +698,9 @@ static const uint8_t fakeLeConnectionCompleteEvent[21] = {
 //    LE Data Length Change event to the same transfer (handle from the real event);
 //  - after a successful LE Create Connection Cancel Command Complete appends the missing
 //    LE Connection Complete event (status 0x02), and suppresses the controller's own
-//    trailing duplicate LE Connection Complete (status 0x02) if one arrives.
+//    trailing duplicate LE Connection Complete (status 0x02) if one arrives;
+//  - resets LE gates and checks duplicate-cancel suppression on both LE Connection Complete
+//    (0x01) and LE Enhanced Connection Complete (0x0A).
 // Do NOT inject LE PHY Update Complete (0x0C) on macOS 26.7.3: it makes the RTL8821CE re-run
 // PHY negotiation and soft-reset the whole Bluetooth stack.  Do NOT clear the LE Data Packet
 // Length Extension bit in LE Read Local Supported Features: that would disable 251-byte PDUs
@@ -716,20 +710,26 @@ static void rewriteHciEvent(IOMemoryDescriptor *dataBuffer, uint32_t &bytesTrans
     if (dataBuffer == nullptr || bytesTransferred < sizeof(HciEventHdr))
         return;
 
-    uint32_t origLen = bytesTransferred;
-    uint32_t allocLen = origLen + sizeof(fakeDataLengthChangeEvent) + sizeof(fakeLeConnectionCompleteEvent) + 8;
-    void *buffer = IOMalloc(allocLen);
+    const uint32_t origLen = bytesTransferred;
+    const uint32_t extraLen = RTBTP_LE_DATA_LEN_EVT_LEN + RTBTP_LE_CANCEL_CC_EVT_LEN + 8U;
+    if (origLen > UINT32_MAX - extraLen)
+        return;
+
+    const IOByteCount descLen = dataBuffer->getLength();
+    if (descLen < (IOByteCount)origLen)
+        return;
+
+    uint32_t allocLen = origLen + extraLen;
+    uint8_t stackBuf[320];
+    bool usedHeap = allocLen > sizeof(stackBuf);
+    void *buffer = usedHeap ? IOMalloc(allocLen) : stackBuf;
     if (buffer == nullptr)
         return;
 
-    if (dataBuffer->getLength() > 0 &&
-        (getKernelVersion() < KernelVersion::Sequoia || !dataBuffer->prepare(kIODirectionInOut))) {
+    if (getKernelVersion() < KernelVersion::Sequoia || !dataBuffer->prepare(kIODirectionInOut)) {
         dataBuffer->readBytes(0, buffer, origLen);
         HciEventHdr *hdr = (HciEventHdr *)buffer;
         bool hdrComplete = ((uint32_t)hdr->len + sizeof(HciEventHdr)) <= origLen;
-
-        if (hdrComplete && hdr->evt == HCI_EVT_DISCONNECTION_COMPLETE)
-            resetLeGate("HCI Disconnection Complete");
 
         if (enableClassicFix && g_classicArbiterLock != nullptr && hdrComplete) {
             const uint64_t now = rtbtNowMs();
@@ -791,7 +791,8 @@ static void rewriteHciEvent(IOMemoryDescriptor *dataBuffer, uint32_t &bytesTrans
                         }
                         if (getKernelVersion() >= KernelVersion::Sequoia)
                             dataBuffer->complete(kIODirectionInOut);
-                        IOFree(buffer, allocLen);
+                        if (usedHeap)
+                            IOFree(buffer, allocLen);
                         return;
                     }
                 } else if (cmdOp == HCI_OP_READ_PAGE_TIMEOUT) {
@@ -813,87 +814,40 @@ static void rewriteHciEvent(IOMemoryDescriptor *dataBuffer, uint32_t &bytesTrans
                         bytesTransferred = (uint32_t)sizeof(fakeInquiryBusyStatusEvent);
                         if (getKernelVersion() >= KernelVersion::Sequoia)
                             dataBuffer->complete(kIODirectionInOut);
-                        IOFree(buffer, allocLen);
+                        if (usedHeap)
+                            IOFree(buffer, allocLen);
                         return;
                     }
                 }
             }
         }
 
-        if (enableBleFix && hdrComplete && hdr->evt == HCI_EVT_LE_META && hdr->len >= 2 &&
-            hdr->data[0] == HCI_EVT_LE_META_CONNECTION_COMPLETE) {
-            if (g_suppressDuplicateLeConnComplete) {
-                const uint64_t now = rtbtNowMs();
-                if (now > g_suppressDuplicateLeConnCompleteDeadlineMs) {
-                    g_suppressDuplicateLeConnComplete = false;
-                    DBGLOG(DRV_NAME, "duplicate-cancel suppression expired");
-                } else if (hdr->len >= 4 && hdr->data[1] == 0x02) {
-                    // The controller also emitted its own LE Connection Complete (status 0x02)
-                    // after our synthetic cancel-complete event: drop the duplicate transfer.
-                    // This must survive an immediately-following 0x200D from auto-reconnect.
-                    g_suppressDuplicateLeConnComplete = false;
-                    g_suppressDuplicateLeConnCompleteDeadlineMs = 0;
-                    bytesTransferred = 0;
-                    DBGLOG(DRV_NAME, "suppressed duplicate LE Connection Complete (status 0x02)");
-                    resetLeGate("LE Connection Complete (duplicate suppressed)");
-                    if (getKernelVersion() >= KernelVersion::Sequoia)
-                        dataBuffer->complete(kIODirectionInOut);
-                    IOFree(buffer, allocLen);
-                    return;
-                }
-            }
-            resetLeGate("LE Connection Complete");
-        }
-
-        if (enableBleFix && hdrComplete && hdr->evt == 0x0E && hdr->len >= 12 &&
-            hdr->data[1] == 0x03 && hdr->data[2] == 0x20 && hdr->data[3] == 0x00) {
-            // Clear LE 2M PHY (byte 1, bit 0) in LE Read Local Supported Features (0x2003)
-            // so bluetoothd does not stall in ready-state: wait-for-phy on rtl8761bu.
-            if (hdr->data[5] & 0x01) {
-                hdr->data[5] &= ~0x01;
-                dataBuffer->writeBytes(0, buffer, origLen);
-                DBGLOG(DRV_NAME, "cleared LE 2M PHY bit in 0x2003 local features");
-            }
-        }
-
-        if (enableBleFix && hdrComplete && hdr->evt == 0x0E && hdr->len >= 4 &&
-            hdr->data[1] == (HCI_OP_LE_CREATE_CONNECTION_CANCEL & 0xFF) &&
-            hdr->data[2] == (HCI_OP_LE_CREATE_CONNECTION_CANCEL >> 8) &&
-            hdr->data[3] == 0x00) {
-            uint32_t cancelLen = (uint32_t)sizeof(fakeLeConnectionCompleteEvent);
-            if (dataBuffer->getLength() >= origLen + cancelLen) {
-                memcpy((uint8_t *)buffer + origLen, fakeLeConnectionCompleteEvent, cancelLen);
-                dataBuffer->writeBytes(0, buffer, origLen + cancelLen);
-                bytesTransferred = origLen + cancelLen;
-                g_suppressDuplicateLeConnComplete = true;
-                // Cover the controller's delayed real 0x02 event and the immediate
-                // 0x200D issued by macOS auto-reconnect; expire so a future genuine
-                // 0x02 event is not suppressed forever.
-                g_suppressDuplicateLeConnCompleteDeadlineMs = rtbtNowMs() + 500;
-                DBGLOG(DRV_NAME, "injected synthetic LE Connection Complete after cancel, 500ms suppression window");
-            }
-        }
-
-        if (hdrComplete && hdr->evt == HCI_EVT_LE_META && hdr->len >= 12 &&
-            hdr->data[0] == HCI_EVT_LE_META_READ_REMOTE_FEATURES_COMPLETE &&
-            hdr->data[1] == 0x00 && remoteReadSCount > 0 && g_leMetaStage == 0) {
-            g_leMetaStage = 1;
-            remoteReadSCount = 0;
-            uint32_t totalLen = (uint32_t)sizeof(fakeDataLengthChangeEvent);
-            if (dataBuffer->getLength() >= origLen + totalLen) {
-                uint8_t *dst = (uint8_t *)buffer + origLen;
-                memcpy(dst, fakeDataLengthChangeEvent, totalLen);
-                dst[3] = hdr->data[2];
-                dst[4] = hdr->data[3];
-                dataBuffer->writeBytes(0, buffer, origLen + totalLen);
-                bytesTransferred = origLen + totalLen;
-            }
+        const uint32_t maxWriteCap = (descLen < (IOByteCount)allocLen) ? (uint32_t)descLen : allocLen;
+        uint32_t outLen = origLen;
+        RtbtHciAction action = rtbtProcessLeHciEvent(
+            static_cast<uint8_t *>(buffer),
+            origLen,
+            maxWriteCap,
+            rtbtNowMs(),
+            enableBleFix,
+            &remoteReadSCount,
+            &g_leMetaStage,
+            &g_suppressDuplicateLeConnComplete,
+            &g_suppressDuplicateLeConnCompleteDeadlineMs,
+            &outLen);
+        if (action == RtbtHciAction::Drop) {
+            bytesTransferred = 0;
+            DBGLOG(DRV_NAME, "suppressed duplicate LE Connection Complete (status 0x02)");
+        } else if (action == RtbtHciAction::Rewrite) {
+            dataBuffer->writeBytes(0, buffer, outLen);
+            bytesTransferred = outLen;
         }
 
         if (getKernelVersion() >= KernelVersion::Sequoia)
             dataBuffer->complete(kIODirectionInOut);
     }
-    IOFree(buffer, allocLen);
+    if (usedHeap)
+        IOFree(buffer, allocLen);
 }
 
 static void asyncIOCompletion(void *owner, void *parameter, IOReturn status, uint32_t bytesTransferred)
@@ -931,7 +885,7 @@ static void asyncBundledCompletion(void *owner, uint32_t ioCompletionCount, IOMe
 
 static bool isHookedIOSource(void *that)
 {
-    return that != nullptr && that == CRealtekBTPatcher::_hookPipeInstance;
+    return that != nullptr && that == __atomic_load_n(&CRealtekBTPatcher::_hookPipeInstance, __ATOMIC_ACQUIRE);
 }
 
 IOReturn CRealtekBTPatcher::newAsyncIO(void *that, IOMemoryDescriptor *dataBuffer, uint32_t bytesTransferred, IOUSBHostCompletion *completion, uint32_t completionTimeoutMs)
@@ -1005,23 +959,37 @@ void CRealtekBTPatcher::captureRealtekInterruptPipe(void *that, StandardUSB::End
     if (!isRealtekBTDevice(device) || !descriptor) {
         return;
     }
-    uint8_t epType = StandardUSB::getEndpointType(descriptor);
-    if (epType == kIOUSBEndpointTypeInterrupt) {
-        CRealtekBTPatcher::_hookPipeInstance = that;
+    if (rtbtIsInterruptInEndpoint(StandardUSB::getEndpointAddress(descriptor),
+                                  StandardUSB::getEndpointType(descriptor),
+                                  kIOUSBEndpointTypeInterrupt)) {
+        __atomic_store_n(&CRealtekBTPatcher::_hookPipeInstance, that, __ATOMIC_RELEASE);
     }
+}
+
+static bool isPrimaryBluetoothInterface(IOUSBHostInterface *interface)
+{
+    if (!interface) {
+        return false;
+    }
+    const StandardUSB::InterfaceDescriptor *ifDesc = interface->getInterfaceDescriptor();
+    return ifDesc != nullptr && ifDesc->bInterfaceClass == 0xE0 && ifDesc->bInterfaceNumber == 0;
 }
 
 int CRealtekBTPatcher::newInitPipe(void *that, StandardUSB::EndpointDescriptor const *descriptor, StandardUSB::SuperSpeedEndpointCompanionDescriptor const *superDescriptor, AppleUSBHostController *controller, IOUSBHostDevice *device, IOUSBHostInterface *interface, unsigned char a7, unsigned short a8)
 {
     int ret = FunctionCast(newInitPipe, callbackRTBTPatcher->oldInitPipe)(that, descriptor, superDescriptor, controller, device, interface, a7, a8);
-    captureRealtekInterruptPipe(that, descriptor, device);
+    if (isPrimaryBluetoothInterface(interface)) {
+        captureRealtekInterruptPipe(that, descriptor, device);
+    }
     return ret;
 }
 
 int CRealtekBTPatcher::newInitPipeConfig(void *that, StandardUSB::EndpointDescriptor const *descriptor, StandardUSB::ConfigurationDescriptor const *configDescriptor, AppleUSBHostController *controller, IOUSBHostDevice *device, IOUSBHostInterface *interface, unsigned char a7, unsigned short a8)
 {
     int ret = FunctionCast(newInitPipeConfig, callbackRTBTPatcher->oldInitPipeConfig)(that, descriptor, configDescriptor, controller, device, interface, a7, a8);
-    captureRealtekInterruptPipe(that, descriptor, device);
+    if (isPrimaryBluetoothInterface(interface)) {
+        captureRealtekInterruptPipe(that, descriptor, device);
+    }
     return ret;
 }
 
@@ -1053,8 +1021,8 @@ void CRealtekBTPatcher::enableIdlePolicy(IOService *service, void *pipe, uint8_t
             const StandardUSB::EndpointDescriptor *epDesc = nullptr;
             while ((epDesc = StandardUSB::getNextEndpointDescriptor(cfgDesc, ifDesc, epDesc)) != nullptr) {
                 if (StandardUSB::getEndpointAddress(epDesc) == address &&
-                    StandardUSB::getEndpointType(epDesc) == kIOUSBEndpointTypeInterrupt) {
-                    CRealtekBTPatcher::_hookPipeInstance = pipe;
+                    rtbtIsInterruptInEndpoint(address, StandardUSB::getEndpointType(epDesc), kIOUSBEndpointTypeInterrupt)) {
+                    __atomic_store_n(&CRealtekBTPatcher::_hookPipeInstance, pipe, __ATOMIC_RELEASE);
                     break;
                 }
             }
